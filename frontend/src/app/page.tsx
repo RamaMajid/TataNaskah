@@ -3,6 +3,9 @@
 import { useState } from "react";
 
 import { DraftInputPanel } from "@/components/DraftInputPanel";
+import { Phase3Workspace } from "@/components/Phase3Workspace";
+import { useFormatJob } from "@/hooks/use-format-job";
+import { validateDraftFile, validateRawText } from "@/lib/validators";
 import { HealthBanner } from "@/components/HealthBanner";
 import { ModeConfigBar } from "@/components/ModeConfigBar";
 import { TemplatePicker } from "@/components/TemplatePicker";
@@ -18,6 +21,16 @@ export default function HomePage() {
   const [mode, setMode] = useState<Mode>("format_and_typo");
   const [documentType, setDocumentType] = useState<DocumentType>("umum");
   const [language, setLanguage] = useState<Language>("auto");
+  const formatJob = useFormatJob();
+
+  const submitJob = async () => {
+    const hasFile = Boolean(draftFile);
+    const draftValidation = hasFile ? validateDraftFile(draftFile) : validateRawText(rawText);
+    if (!draftValidation.valid) return;
+    if (templateSource === "custom_upload" && !templateFile) return;
+    if (templateSource === "preset" && !presetId) return;
+    await formatJob.submit({ draftFile: draftFile ?? undefined, rawText: hasFile ? undefined : rawText, mode, templateSource, templateFile: templateFile ?? undefined, presetId: presetId || undefined, language, documentType });
+  };
 
   return (
     <main className="min-h-screen px-5 py-6 sm:px-8 lg:px-12">
@@ -41,9 +54,10 @@ export default function HomePage() {
         <div className="mt-6"><ModeConfigBar mode={mode} documentType={documentType} language={language} onModeChange={setMode} onDocumentTypeChange={setDocumentType} onLanguageChange={setLanguage} /></div>
 
         <section className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-border py-6" aria-label="Ringkasan konfigurasi">
-          <div className="text-sm text-secondary"><span className="font-semibold text-ink">Siap untuk diproses?</span><span className="ml-2">Tahap pengiriman dokumen hadir pada tahap berikutnya.</span>{templateStyle && <span className="sr-only">Template telah diperiksa.</span>}</div>
-          <button type="button" disabled className="min-h-12 bg-primary px-5 text-sm font-semibold text-white opacity-50">Rapikan Dokumen Sekarang</button>
+          <div className="text-sm text-secondary"><span className="font-semibold text-ink">Siap untuk diproses?</span><span className="ml-2">Periksa pilihan Anda sebelum memulai.</span>{templateStyle && <span className="sr-only">Template telah diperiksa.</span>}</div>
+          <button type="button" onClick={() => void submitJob()} disabled={formatJob.submitting} className="min-h-12 bg-primary px-5 text-sm font-semibold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60">{formatJob.submitting ? "Menyiapkan dokumen..." : "Rapikan Dokumen Sekarang"}</button>
         </section>
+        <Phase3Workspace job={formatJob.job} submitting={formatJob.submitting} loadingBlob={formatJob.loadingBlob} blob={formatJob.blob} error={formatJob.error} onLoadBlob={formatJob.loadBlob} onDelete={formatJob.removeSession} />
       </div>
     </main>
   );
