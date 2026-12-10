@@ -3,7 +3,7 @@ from __future__ import annotations
 import io
 import re
 
-import fitz
+import pymupdf as fitz
 from docx import Document
 
 from app.config import Settings

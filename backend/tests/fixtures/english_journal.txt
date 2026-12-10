@@ -1,0 +1,5 @@
+Abstract
+
+This paper presents a reliable document processing pipeline. The method preserves author intent and reports every correction.
+
+Keywords: document processing, proofreading, formatting

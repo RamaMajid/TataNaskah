@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-import io
 import re
+import uuid
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
@@ -36,8 +36,8 @@ def _safe_name(name: str | None) -> str:
     return cleaned or "draft"
 
 
-def _invalid(message: str) -> HTTPException:
-    return HTTPException(status_code=400, detail=message)
+def _invalid(message: str, fields: dict[str, str] | None = None) -> HTTPException:
+    return HTTPException(status_code=400, detail={"code": message, "fields": fields or {}})
 
 
 @router.post("/jobs", response_model=JobCreateResponse, status_code=status.HTTP_202_ACCEPTED)
@@ -80,7 +80,8 @@ async def create_job(
         style = inspector.inspect(template_bytes, "custom_upload" if template_file else "preset") if template_bytes else inspector.auto_infer(document)
         record = await job_store.create(job_id, workspace, original_name, settings.workspace_ttl_minutes)
         record.total_chunks = len(AIProcessor.chunk_blocks(document.blocks))
-        record.current_step = "Menunggu processamento"
+        record.style = style
+        record.current_step = "Menunggu proses"
         background_tasks.add_task(_run_job, record, document, draft_bytes if source_type == "docx" else None, template_bytes, mode, language, document_type, style)
         return JobCreateResponse(job_id=job_id, status="queued", total_chunks=record.total_chunks, expires_at=record.expires_at)
     except (ValueError, ExtractionError) as exc:

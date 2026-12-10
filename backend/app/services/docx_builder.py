@@ -6,6 +6,7 @@ from pathlib import Path
 from docx import Document
 from docx.enum.section import WD_SECTION_START
 from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 from docx.shared import Cm, Pt
 
 from app.schemas.ai import BlockDecision
@@ -77,6 +78,10 @@ class DocxBuilder:
             output = paragraph.add_run(text)
             output.font.name = style.normal_font.family
             output.font.size = Pt(style.normal_font.size_pt)
+            if block.runs:
+                output.bold = any(run.bold for run in block.runs)
+                output.italic = any(run.italic for run in block.runs)
+                output.underline = any(run.underline for run in block.runs)
         paragraph.paragraph_format.line_spacing = style.line_spacing
         paragraph.paragraph_format.first_line_indent = Cm(style.first_line_indent_cm)
 
@@ -129,8 +134,7 @@ class DocxBuilder:
             word_style.font.bold = heading.font.bold
             word_style.font.italic = heading.font.italic
 
-    @staticmethod
-    def _apply_thesis_section_breaks(document: Document) -> None:
+    def _apply_thesis_section_breaks(self, document: Document) -> None:
         chapter_index = next((i for i, paragraph in enumerate(document.paragraphs) if paragraph.text.strip().upper().startswith("BAB I")), None)
         if chapter_index is None or chapter_index == 0:
             return
@@ -138,7 +142,33 @@ class DocxBuilder:
         paragraph._p.get_or_add_pPr().append(OxmlElement("w:pageBreakBefore"))
         first_section = document.sections[0]
         first_section.start_type = WD_SECTION_START.NEW_PAGE
-        first_section.footer.paragraphs[0].text = "i"
-        section = document.add_section()
+        self._set_page_number_format(first_section, "lowerRoman", 1)
+        section = document.add_section(WD_SECTION_START.NEW_PAGE)
         section.start_type = WD_SECTION_START.NEW_PAGE
-        section.footer.paragraphs[0].text = "1"
+        section.header.is_linked_to_previous = False
+        section.footer.is_linked_to_previous = False
+        self._set_page_number_format(section, "decimal", 1)
+
+    @staticmethod
+    def _set_page_number_format(section, format_code: str, start: int) -> None:
+        sect_pr = section._sectPr
+        pg_num_type = sect_pr.find(qn("w:pgNumType"))
+        if pg_num_type is None:
+            pg_num_type = OxmlElement("w:pgNumType")
+            sect_pr.append(pg_num_type)
+        pg_num_type.set(qn("w:fmt"), format_code)
+        pg_num_type.set(qn("w:start"), str(start))
+        footer = section.footer
+        paragraph = footer.paragraphs[0]
+        paragraph.clear()
+        run = paragraph.add_run()
+        begin = OxmlElement("w:fldChar")
+        begin.set(qn("w:fldCharType"), "begin")
+        instruction = OxmlElement("w:instrText")
+        instruction.set(qn("xml:space"), "preserve")
+        instruction.text = " PAGE "
+        separate = OxmlElement("w:fldChar")
+        separate.set(qn("w:fldCharType"), "separate")
+        end = OxmlElement("w:fldChar")
+        end.set(qn("w:fldCharType"), "end")
+        run._r.extend((begin, instruction, separate, end))

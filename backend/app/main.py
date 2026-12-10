@@ -4,7 +4,8 @@ import asyncio
 import uuid
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -53,6 +54,23 @@ async def request_id_middleware(request: Request, call_next):
     return response
 
 
+def _error_payload(request: Request, code: str, message: str, fields: dict[str, str] | None = None, status_code: int = 400) -> JSONResponse:
+    request_id = getattr(request.state, "request_id", f"req_{uuid.uuid4().hex}")
+    return JSONResponse(status_code=status_code, content={"error": {"code": code, "message": message, "fields": fields or {}, "request_id": request_id}})
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_handler(request: Request, exc: RequestValidationError):
+    fields = {".".join(str(part) for part in error.get("loc", [])): error.get("msg", "Invalid input") for error in exc.errors()}
+    return _error_payload(request, "INVALID_REQUEST", "Request tidak valid.", fields)
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    detail = exc.detail if isinstance(exc.detail, dict) else {"code": str(exc.detail), "fields": {}}
+    return _error_payload(request, detail.get("code", "HTTP_ERROR"), "Request tidak dapat diproses.", detail.get("fields", {}), exc.status_code)
+
+
 @app.exception_handler(ValueError)
 async def value_error_handler(request: Request, exc: ValueError):
     code = str(exc)
@@ -65,8 +83,7 @@ async def value_error_handler(request: Request, exc: ValueError):
         "EMPTY_TEXT": "Teks tidak boleh kosong.",
         "TEXT_TOO_LARGE": "Teks melebihi batas 150.000 karakter.",
     }
-    request_id = getattr(request.state, "request_id", f"req_{uuid.uuid4().hex}")
-    return JSONResponse(status_code=400, content={"error": {"code": code, "message": messages.get(code, "Input tidak valid."), "fields": {}, "request_id": request_id}})
+    return _error_payload(request, code, messages.get(code, "Input tidak valid."))
 
 
 app.include_router(health_router, prefix="/api")
