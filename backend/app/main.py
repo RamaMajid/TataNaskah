@@ -9,9 +9,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.routes_health import router as health_router
+from app.api.routes_jobs import router as jobs_router
 from app.api.routes_templates import router as templates_router
 from app.config import get_settings
 from app.services.cleanup import WorkspaceManager
+from app.services.job_store import job_store
 
 
 @asynccontextmanager
@@ -24,6 +26,8 @@ async def lifespan(app: FastAPI):
         while not stop.is_set():
             await asyncio.sleep(settings.cleanup_interval_seconds)
             manager.purge_expired()
+            for record in await job_store.purge_expired():
+                manager.remove(record.job_id)
 
     task = asyncio.create_task(sweep())
     yield
@@ -67,3 +71,4 @@ async def value_error_handler(request: Request, exc: ValueError):
 
 app.include_router(health_router, prefix="/api")
 app.include_router(templates_router, prefix="/api")
+app.include_router(jobs_router, prefix="/api")
