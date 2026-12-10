@@ -1,0 +1,36 @@
+# Secrets and local environment
+.env
+.env.local
+.env.*.local
+
+# Python
+.venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+**/.pytest_cache/
+*.py[cod]
+
+# Node / Next.js
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+out/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+
+# Temporary workspace and generated artifacts
+/tmp/
+**/tmp/
+.tatanaskah/
+*.docx
+*.pdf
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
