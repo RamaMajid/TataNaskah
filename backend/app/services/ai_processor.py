@@ -65,6 +65,36 @@ class AIProcessor:
         except ImportError:
             return None
         client = genai.Client(api_key=self.settings.gemini_api_key)
+        response_schema = types.Schema(
+            type=types.Type.OBJECT,
+            properties={
+                "decisions": types.Schema(
+                    type=types.Type.ARRAY,
+                    items=types.Schema(
+                        type=types.Type.OBJECT,
+                        properties={
+                            "block_id": types.Schema(type=types.Type.STRING),
+                            "semantic_role": types.Schema(
+                                type=types.Type.STRING,
+                                enum=[
+                                    "title", "author_meta", "abstract_id", "abstract_en", "keywords",
+                                    "chapter_heading", "sub_heading_1", "sub_heading_2", "body_paragraph",
+                                    "list_item", "quote", "table_caption", "figure_caption", "bibliography_entry",
+                                ],
+                            ),
+                            "has_typo": types.Schema(type=types.Type.BOOLEAN),
+                            "corrected_text": types.Schema(type=types.Type.STRING),
+                            "correction_notes": types.Schema(
+                                type=types.Type.ARRAY,
+                                items=types.Schema(type=types.Type.STRING),
+                            ),
+                        },
+                        required=["block_id", "semantic_role"],
+                    ),
+                ),
+            },
+            required=["decisions"],
+        )
 
         async def request(prompt: str) -> ChunkDecision:
             response = await asyncio.to_thread(
@@ -73,7 +103,7 @@ class AIProcessor:
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
-                    response_schema=ChunkDecision,
+                    response_schema=response_schema,
                 ),
             )
             return ChunkDecision.model_validate_json(response.text)
