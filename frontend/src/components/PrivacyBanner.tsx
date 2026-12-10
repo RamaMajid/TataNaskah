@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 
 interface PrivacyBannerProps {
   expiresAt: string | null;
@@ -22,10 +22,5 @@ export function PrivacyBanner({ expiresAt, deleting, onDelete }: PrivacyBannerPr
     return () => window.clearInterval(timer);
   }, [expiresAt]);
 
-  return (
-    <aside className="flex flex-wrap items-center justify-between gap-3 border border-[#bfdbfe] bg-primary-soft p-4" aria-label="Privasi sesi">
-      <p className="text-sm leading-6 text-secondary">File diproses sementara dan otomatis dihapus dalam <strong className="font-mono text-ink">{countdown}</strong>.</p>
-      <button type="button" onClick={onDelete} disabled={deleting} className="min-h-11 border border-primary bg-surface px-4 text-sm font-semibold text-primary hover:bg-white disabled:opacity-60">{deleting ? "Menghapus..." : "Hapus Sesi Sekarang"}</button>
-    </aside>
-  );
+  return <aside className="privacy-banner" aria-label="Privasi sesi"><p>File diproses sementara dan otomatis dihapus dalam <strong>{countdown}</strong>.</p><button type="button" onClick={onDelete} disabled={deleting} className="secondary-button">{deleting ? "Menghapus..." : "Hapus Sesi Sekarang"}</button></aside>;
 }

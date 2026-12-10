@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
 
-import type { JobStatusResponse } from "@/types/api";
-import { DocxPreviewPane } from "@/components/DocxPreviewPane";
 import { DiffAuditPanel } from "@/components/DiffAuditPanel";
+import { DocxPreviewPane } from "@/components/DocxPreviewPane";
 import { JobProgressView } from "@/components/JobProgressView";
 import { PrivacyBanner } from "@/components/PrivacyBanner";
+import type { JobStatusResponse } from "@/types/api";
 
 interface Phase3WorkspaceProps {
   job: JobStatusResponse | null;
@@ -31,7 +31,7 @@ export function Phase3Workspace({ job, submitting, loadingBlob, blob, error, onL
     link.href = url;
     link.download = "TataNaskah_hasil.docx";
     link.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
   };
 
   const handleDelete = async () => {
@@ -41,13 +41,20 @@ export function Phase3Workspace({ job, submitting, loadingBlob, blob, error, onL
   };
 
   return (
-    <section className="mt-8 space-y-5" aria-label="Hasil pemrosesan">
+    <div className="result-shell">
+      <div className="result-header"><div><p className="section-kicker">Tahap 3</p><h2>Periksa hasil</h2></div><p>Pratinjau dan audit tersedia sebelum unduhan.</p></div>
       <JobProgressView job={job} submitting={submitting} error={error} />
       {job?.status === "completed" && <>
-        <div className="flex flex-wrap items-center justify-between gap-3"><PrivacyBanner expiresAt={job.expires_at} deleting={deleting} onDelete={() => void handleDelete()} /><button type="button" onClick={() => void handleDownload()} disabled={loadingBlob} className="min-h-11 bg-primary px-5 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-60">{loadingBlob ? "Mengambil file..." : "Unduh .docx"}</button></div>
-        <div className="grid grid-cols-2 border-b border-border lg:hidden" role="tablist" aria-label="Hasil dokumen"><button type="button" role="tab" aria-selected={activePane === "preview"} onClick={() => setActivePane("preview")} className={`min-h-12 border-b-2 text-sm font-semibold ${activePane === "preview" ? "border-primary text-primary" : "border-transparent text-secondary"}`}>Pratinjau</button><button type="button" role="tab" aria-selected={activePane === "audit"} onClick={() => setActivePane("audit")} className={`min-h-12 border-b-2 text-sm font-semibold ${activePane === "audit" ? "border-primary text-primary" : "border-transparent text-secondary"}`}>Audit perubahan</button></div>
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(20rem,1fr)]"><div className={activePane === "preview" ? "block" : "hidden lg:block"}><DocxPreviewPane blob={blob} loading={loadingBlob} /></div><div className={activePane === "audit" ? "block" : "hidden lg:block"}><DiffAuditPanel diffItems={job.diff_items} formattingSummary={job.formatting_summary} /></div></div>
+        <div className="result-actions"><PrivacyBanner expiresAt={job.expires_at} deleting={deleting} onDelete={() => void handleDelete()} /><button type="button" onClick={() => void handleDownload()} disabled={loadingBlob} className="primary-button">{loadingBlob ? "Mengambil file..." : "Unduh .docx"}</button></div>
+        <div className="result-tabs" role="tablist" aria-label="Hasil dokumen">
+          <button type="button" role="tab" id="result-tab-preview" aria-controls="result-panel-preview" aria-selected={activePane === "preview"} tabIndex={activePane === "preview" ? 0 : -1} onClick={() => setActivePane("preview")} className="result-tab">Pratinjau</button>
+          <button type="button" role="tab" id="result-tab-audit" aria-controls="result-panel-audit" aria-selected={activePane === "audit"} tabIndex={activePane === "audit" ? 0 : -1} onClick={() => setActivePane("audit")} className="result-tab">Audit perubahan</button>
+        </div>
+        <div className="result-grid">
+          <div id="result-panel-preview" role="tabpanel" aria-labelledby="result-tab-preview" className={`result-panel${activePane === "preview" ? "" : " is-hidden"}`}><DocxPreviewPane blob={blob} loading={loadingBlob} /></div>
+          <div id="result-panel-audit" role="tabpanel" aria-labelledby="result-tab-audit" className={`result-panel${activePane === "audit" ? "" : " is-hidden"}`}><DiffAuditPanel diffItems={job.diff_items} formattingSummary={job.formatting_summary} /></div>
+        </div>
       </>}
-    </section>
+    </div>
   );
 }

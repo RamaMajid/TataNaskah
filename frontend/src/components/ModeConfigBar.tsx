@@ -21,39 +21,39 @@ const modes: Array<{ value: Mode; label: string; note: string }> = [
 
 export function ModeConfigBar({ mode, documentType, language, onModeChange, onDocumentTypeChange, onLanguageChange }: ModeConfigBarProps) {
   return (
-    <section className="border border-border bg-surface p-5 sm:p-6" aria-labelledby="config-title">
-      <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+    <section className="config-card" aria-labelledby="config-title">
+      <div className="config-heading">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-primary">Tahap 2</p>
-          <h2 id="config-title" className="mt-1 text-xl font-semibold tracking-tight text-ink">Atur cara dokumen diproses</h2>
+          <p className="section-kicker">Tahap 2</p>
+          <h2 id="config-title">Atur cara dokumen diproses</h2>
         </div>
-        <p className="text-xs text-muted">Pilihan ini dikirim bersama draf Anda.</p>
+        <p>Pilihan dikirim bersama draf.</p>
       </div>
 
-      <fieldset>
-        <legend className="mb-3 text-sm font-semibold text-ink">Mode pemrosesan</legend>
-        <div className="grid gap-2 lg:grid-cols-3">
+      <fieldset className="mt-6">
+        <legend className="field-label">Mode pemrosesan</legend>
+        <div className="mode-options">
           {modes.map((item) => (
-            <label key={item.value} className={`flex min-h-12 cursor-pointer items-start gap-3 border p-3 transition-colors ${mode === item.value ? "border-primary bg-primary-soft" : "border-border hover:border-[#93c5fd]"}`}>
-              <input className="mt-1 accent-[var(--primary)]" type="radio" name="mode" value={item.value} checked={mode === item.value} onChange={() => onModeChange(item.value)} />
-              <span><span className="block text-sm font-semibold text-ink">{item.label}</span><span className="mt-1 block text-xs text-secondary">{item.note}</span></span>
+            <label key={item.value} className="mode-option">
+              <input type="radio" name="mode" value={item.value} checked={mode === item.value} onChange={() => onModeChange(item.value)} />
+              <span><span className="mode-option-title">{item.label}</span><span className="mode-option-copy">{item.note}</span></span>
             </label>
           ))}
         </div>
       </fieldset>
 
-      <div className="mt-6 grid gap-5 sm:grid-cols-2">
+      <div className="config-fields">
         <div>
-          <label htmlFor="document-type" className="mb-2 block text-sm font-semibold text-ink">Jenis dokumen</label>
-          <select id="document-type" name="document_type" value={documentType} onChange={(event) => onDocumentTypeChange(event.target.value as DocumentType)} className="min-h-12 w-full border border-border bg-surface px-3 text-sm text-ink">
+          <label htmlFor="document-type" className="field-label">Jenis dokumen</label>
+          <select id="document-type" name="document_type" value={documentType} onChange={(event) => onDocumentTypeChange(event.target.value as DocumentType)} className="field-select">
             <option value="skripsi">Skripsi / Tesis</option>
             <option value="jurnal">Jurnal Ilmiah</option>
             <option value="umum">Penulisan Umum</option>
           </select>
         </div>
         <div>
-          <label htmlFor="language" className="mb-2 block text-sm font-semibold text-ink">Bahasa pemeriksaan</label>
-          <select id="language" name="language" value={language} onChange={(event) => onLanguageChange(event.target.value as Language)} className="min-h-12 w-full border border-border bg-surface px-3 text-sm text-ink">
+          <label htmlFor="language" className="field-label">Bahasa pemeriksaan</label>
+          <select id="language" name="language" value={language} onChange={(event) => onLanguageChange(event.target.value as Language)} className="field-select">
             <option value="auto">Deteksi Otomatis</option>
             <option value="id">Bahasa Indonesia</option>
             <option value="en">English</option>

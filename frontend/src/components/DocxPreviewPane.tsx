@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 interface DocxPreviewPaneProps {
   blob: Blob | null;
@@ -36,16 +36,16 @@ export function DocxPreviewPane({ blob, loading }: DocxPreviewPaneProps) {
   }, [blob]);
 
   return (
-    <section className="border border-border bg-surface" aria-labelledby="preview-title">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
-        <div><p className="font-mono text-[11px] uppercase tracking-[0.14em] text-primary">Pratinjau</p><h2 id="preview-title" className="mt-1 text-lg font-semibold text-ink">Hasil DOCX</h2></div>
-        <div className="flex gap-1" role="group" aria-label="Ukuran pratinjau">{zooms.map((value) => <button type="button" key={value} onClick={() => setZoom(value)} aria-pressed={zoom === value} className={`min-h-10 min-w-12 border px-2 text-xs font-semibold ${zoom === value ? "border-primary bg-primary-soft text-primary" : "border-border text-secondary hover:text-ink"}`}>{value * 100}%</button>)}</div>
+    <section className="preview-card" aria-labelledby="preview-title">
+      <div className="preview-toolbar">
+        <div className="preview-heading"><div><p className="section-kicker">Pratinjau</p><h2 id="preview-title">Hasil DOCX</h2></div></div>
+        <div className="zoom-group" role="group" aria-label="Ukuran pratinjau">{zooms.map((value) => <button type="button" key={value} onClick={() => setZoom(value)} aria-pressed={zoom === value} className="zoom-button">{value * 100}%</button>)}</div>
       </div>
-      <div className="min-h-[28rem] overflow-x-auto bg-[var(--bg-subtle)] p-4 sm:p-8">
-        {loading && <p className="py-20 text-center text-sm text-secondary" role="status">Mengambil file hasil...</p>}
-        {!loading && !blob && <p className="py-20 text-center text-sm text-muted">Pratinjau akan muncul setelah dokumen selesai.</p>}
-        {renderError && <p className="mb-4 border border-[#fcd34d] bg-[var(--status-warning-bg)] p-3 text-sm text-[var(--status-warning-text)]" role="alert">{renderError}</p>}
-        <div ref={containerRef} className="docx-preview-container mx-auto min-w-[680px] origin-top-left" style={{ transform: `scale(${zoom})`, transformOrigin: "top center", marginBottom: `${(zoom - 1) * 720}px` }} />
+      <div className="preview-viewport">
+        {loading && <p className="empty-copy" role="status">Mengambil file hasil...</p>}
+        {!loading && !blob && <p className="empty-copy">Pratinjau akan muncul setelah dokumen selesai.</p>}
+        {renderError && <p className="queue-note" role="alert">{renderError}</p>}
+        <div ref={containerRef} className="docx-preview-container" style={{ transform: `scale(${zoom})`, marginBottom: `${(zoom - 1) * 720}px` }} />
       </div>
     </section>
   );

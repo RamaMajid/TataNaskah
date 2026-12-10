@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -32,5 +32,15 @@ describe("phase 2 input controls", () => {
     expect(onModeChange).toHaveBeenCalledWith("typo_only");
     expect(screen.getByLabelText("Jenis dokumen")).toBeInTheDocument();
     expect(screen.getByLabelText("Bahasa pemeriksaan")).toBeInTheDocument();
+  });
+
+  it.each(["Enter", " "]) ("opens draft file picker with %s", async (key) => {
+    const user = userEvent.setup();
+    const click = vi.spyOn(HTMLInputElement.prototype, "click");
+    render(<DraftInputPanel file={null} rawText="" onFileChange={vi.fn()} onRawTextChange={vi.fn()} />);
+    await user.click(screen.getByRole("tab", { name: "Unggah File" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Pilih file draf DOCX atau PDF" }), { key });
+    expect(click).toHaveBeenCalledTimes(1);
+    click.mockRestore();
   });
 });

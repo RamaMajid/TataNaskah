@@ -12,6 +12,14 @@ const status = (value: JobStatusResponse["status"]): JobStatusResponse => ({ job
 describe("format job hook", () => {
   beforeEach(() => { vi.useRealTimers(); vi.clearAllMocks(); api.createJob.mockResolvedValue({ job_id: "job-1", status: "queued", total_chunks: 2, expires_at: status("queued").expires_at }); api.getJob.mockResolvedValue(status("completed")); api.downloadJob.mockResolvedValue(new Blob(["docx"])); api.deleteJob.mockResolvedValue(undefined); });
 
+  it("surfaces failed polling state", async () => {
+    api.getJob.mockResolvedValue(status("failed"));
+    const { result } = renderHook(() => useFormatJob());
+    await act(async () => { await result.current.submit({ mode: "format_only", templateSource: "auto_infer", language: "auto", documentType: "umum", rawText: "Isi" }); });
+    await waitFor(() => expect(result.current.job?.status).toBe("failed"));
+    expect(result.current.job?.error_code).toBeNull();
+  });
+
   it("polls queued work until completion and reuses downloaded blob", async () => {
     const { result } = renderHook(() => useFormatJob());
     await act(async () => { await result.current.submit({ mode: "format_only", templateSource: "auto_infer", language: "auto", documentType: "umum", rawText: "Isi" }); });
