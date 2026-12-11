@@ -36,7 +36,7 @@ def validate_docx(data: bytes, *, settings: Settings, max_bytes: int) -> None:
                     upper = content.upper()
                     if b"<!DOCTYPE" in upper or b"<!ENTITY" in upper:
                         raise ValueError("UNSAFE_XML")
-                    if b"TARGETMODE=\"EXTERNAL\"" in upper:
+                    if b"TARGETMODE=\"EXTERNAL\"" in upper and not name.lower().endswith(".rels"):
                         raise ValueError("UNSAFE_XML")
     except zipfile.BadZipFile as exc:
         raise ValueError("INVALID_FILE_TYPE") from exc
