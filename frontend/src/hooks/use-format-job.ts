@@ -14,9 +14,11 @@ export function useFormatJob() {
   const [blob, setBlob] = useState<Blob | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [loadingBlob, setLoadingBlob] = useState(false);
+  const [estimatedSeconds, setEstimatedSeconds] = useState<number | null>(null);
   const [error, setError] = useState<ApiError | Error | null>(null);
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const blobRef = useRef<Blob | null>(null);
+  const startedAtRef = useRef<number | null>(null);
 
   const clearPoll = useCallback(() => {
     if (pollRef.current) {
@@ -29,6 +31,12 @@ export function useFormatJob() {
     try {
       const nextJob = await getJob(id);
       setJob(nextJob);
+      if (startedAtRef.current && nextJob.progress_percent > 0 && nextJob.progress_percent < 100) {
+        const elapsedSeconds = (Date.now() - startedAtRef.current) / 1000;
+        setEstimatedSeconds(Math.max(1, Math.ceil((elapsedSeconds / nextJob.progress_percent) * (100 - nextJob.progress_percent))));
+      } else if (TERMINAL_STATUSES.has(nextJob.status)) {
+        setEstimatedSeconds(0);
+      }
       if (TERMINAL_STATUSES.has(nextJob.status)) return;
       pollRef.current = setTimeout(() => { void poll(id); }, POLL_INTERVAL_MS);
     } catch (caught) {
@@ -43,6 +51,8 @@ export function useFormatJob() {
     setJob(null);
     setJobId(null);
     setBlob(null);
+    setEstimatedSeconds(null);
+    startedAtRef.current = Date.now();
     blobRef.current = null;
     try {
       const created: JobCreateResponse = await createJob(input);
@@ -85,6 +95,8 @@ export function useFormatJob() {
       setJob(null);
       setJobId(null);
       setBlob(null);
+      setEstimatedSeconds(null);
+      startedAtRef.current = null;
       blobRef.current = null;
       setError(null);
       return true;
@@ -94,6 +106,8 @@ export function useFormatJob() {
         setJob(null);
         setJobId(null);
         setBlob(null);
+        setEstimatedSeconds(null);
+        startedAtRef.current = null;
         blobRef.current = null;
         setError(null);
         return true;
@@ -109,5 +123,5 @@ export function useFormatJob() {
 
   useEffect(() => () => clearPoll(), [clearPoll]);
 
-  return { job, jobId, blob, submitting, loadingBlob, error, submit, loadBlob, removeSession };
+  return { job, jobId, blob, submitting, loadingBlob, estimatedSeconds, error, submit, loadBlob, removeSession };
 }

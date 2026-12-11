@@ -20,6 +20,13 @@ describe("phase 3 progress and preview", () => {
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "40");
   });
 
+  it("shows an active spinner and remaining-time estimate while processing", () => {
+    render(<JobProgressView job={job("processing_ai")} submitting={false} error={null} estimatedSeconds={20} />);
+
+    expect(screen.getByRole("progressbar", { name: "Pemrosesan sedang berlangsung" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Estimasi sisa waktu: sekitar 20 detik");
+  });
+
   it("renders a Blob and changes zoom without leaking the preview container", async () => {
     const user = userEvent.setup();
     const { unmount } = render(<DocxPreviewPane blob={new Blob(["docx"], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" })} loading={false} />);

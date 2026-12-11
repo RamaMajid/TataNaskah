@@ -15,6 +15,7 @@ interface Phase3WorkspaceProps {
   loadingBlob: boolean;
   blob: Blob | null;
   error: Error | null;
+  estimatedSeconds?: number | null;
   onLoadBlob: () => Promise<Blob | null>;
   onDelete: () => Promise<boolean>;
 }
@@ -30,7 +31,7 @@ function downloadText(filename: string, content: string, type: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-export function Phase3Workspace({ sourceText, job, submitting, loadingBlob, blob, error, onLoadBlob, onDelete }: Phase3WorkspaceProps) {
+export function Phase3Workspace({ sourceText, job, submitting, loadingBlob, blob, error, estimatedSeconds, onLoadBlob, onDelete }: Phase3WorkspaceProps) {
   const [deleting, setDeleting] = useState(false);
   const [activePane, setActivePane] = useState<"preview" | "audit">("preview");
   const [reviewMode, setReviewMode] = useState<"clean" | "marked">("clean");
@@ -60,7 +61,7 @@ export function Phase3Workspace({ sourceText, job, submitting, loadingBlob, blob
   return (
     <div className="result-shell">
       <div className="result-header"><div><p className="section-kicker">Tahap 3</p><h2>Periksa hasil</h2></div><p>Pratinjau dan audit tersedia sebelum unduhan.</p></div>
-      <JobProgressView job={job} submitting={submitting} error={error} />
+      <JobProgressView job={job} submitting={submitting} error={error} estimatedSeconds={estimatedSeconds} />
       {job?.status === "completed" && <>
         <div className="result-actions"><PrivacyBanner expiresAt={job.expires_at} deleting={deleting} onDelete={() => void handleDelete()} /><div className="export-actions"><button type="button" onClick={() => void handleDownload()} disabled={loadingBlob} className="primary-button">{loadingBlob ? "Mengambil file..." : "Unduh .docx"}</button><button type="button" onClick={downloadMarkdown} className="secondary-button">Ekspor .md</button><button type="button" onClick={downloadPlainText} className="secondary-button">Ekspor .txt</button><button type="button" onClick={downloadHtml} className="secondary-button">Ekspor .html</button></div></div>
         <div className="review-controls" aria-label="Mode tampilan perubahan"><span className="field-label">Tampilan hasil</span><button type="button" className="diff-action" aria-pressed={reviewMode === "marked"} onClick={() => setReviewMode("marked")}>Tandai Perubahan</button><button type="button" className="diff-action" aria-pressed={reviewMode === "clean"} onClick={() => setReviewMode("clean")}>Pratinjau Bersih</button></div>

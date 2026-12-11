@@ -52,7 +52,7 @@ p, li { text-wrap: pretty; }
 
 .container { width: min(100% - 3rem, 1140px); margin-inline: auto; }
 .skip-link { position: absolute; left: 1rem; top: -4rem; z-index: 100; background: var(--color-primary); color: var(--color-bg-cream); padding: 0.65rem 1rem; text-decoration: none; }
-.skip-link:focus { top: 0.75rem; }
+.skip-link:focus-visible { top: 0.75rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: clip; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .min-w-0 { min-width: 0; }
@@ -67,6 +67,8 @@ p, li { text-wrap: pretty; }
 
 /* Header uses the full Concept B lockup so mark and wordmark retain original geometry. */
 .site-header { position: sticky; top: 0; z-index: 50; border-bottom: 1px solid var(--color-border); background: rgba(246, 241, 231, 0.96); backdrop-filter: blur(8px); }
+#atas { scroll-margin-top: 84px; }
+.brand-link:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; }
 .header-inner { min-height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; }
 .brand-link { display: inline-flex; align-items: center; text-decoration: none; }
 .brand-link img { width: 150px; height: 40px; object-fit: contain; }
@@ -205,6 +207,13 @@ p, li { text-wrap: pretty; }
 .result-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(20rem, 0.8fr); gap: 1rem; }
 .progress-card, .preview-card, .audit-card { overflow: clip; border: 1px solid var(--color-border); background: var(--color-surface); padding: 1.25rem; }
 .progress-heading h2 { font-size: 1.35rem; }
+.progress-heading { align-items: center; }
+.progress-indicator { display: flex; align-items: center; gap: 0.65rem; flex: 0 0 auto; }
+.loading-spinner { --spinner-color: var(--color-primary); --track-color: var(--color-border); --spinner-duration: 1.5s; width: 1.6rem; height: 1.6rem; flex: 0 0 auto; -webkit-appearance: none; -moz-appearance: none; appearance: none; border: 2px solid var(--track-color); border-top-color: var(--spinner-color); border-radius: 50%; background: transparent; animation: progress-spin var(--spinner-duration) linear infinite; }
+@keyframes progress-spin { to { rotate: 1turn; } }
+.progress-status { min-width: 0; }
+.time-estimate { margin: 0.45rem 0 0; color: var(--color-primary); font-size: 0.78rem; }
+.time-estimate strong { font-weight: 700; }
 .progress-track { height: 0.45rem; overflow: clip; margin-top: 1.2rem; background: var(--color-border); }
 .progress-fill { height: 100%; background: var(--color-primary); transition: width 500ms ease; }
 .progress-fill.failed { background: var(--color-danger); }
@@ -308,4 +317,5 @@ p, li { text-wrap: pretty; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+  .loading-spinner { --spinner-duration: 6s; }
 }

@@ -69,7 +69,7 @@ export default function HomePage() {
       <a className="skip-link" href="#ruang-kerja">Langsung ke ruang kerja editorial</a>
       <header className="site-header" id="atas">
         <div className="container header-inner">
-          <Link className="brand-link" href="/" aria-label="Tatanaskah Beranda">
+          <Link className="brand-link" href="#atas" aria-label="Tatanaskah Beranda">
             <Image src="/brand/tatanaskah-horizontal.svg" alt="Tatanaskah" width={188} height={50} priority />
           </Link>
           <nav className="site-nav" aria-label="Navigasi utama">
@@ -130,7 +130,7 @@ export default function HomePage() {
                 <div className="panel-footer"><button type="button" className="btn btn-outline" onClick={() => goToStep(1)}>Kembali ke Sumber</button><button type="button" className="btn btn-primary" onClick={() => void submitJob()} disabled={formatJob.submitting}>{formatJob.submitting ? "Menyiapkan dokumen..." : "Periksa Setiap Perubahan"}</button></div>
               </div>
 
-              <div id="panel-step-3" role="tabpanel" aria-labelledby="step-tab-3" hidden={activeStep !== 3} className="step-panel"><Phase3Workspace sourceText={rawText} job={formatJob.job} submitting={formatJob.submitting} loadingBlob={formatJob.loadingBlob} blob={formatJob.blob} error={formatJob.error} onLoadBlob={formatJob.loadBlob} onDelete={formatJob.removeSession} /></div>
+              <div id="panel-step-3" role="tabpanel" aria-labelledby="step-tab-3" hidden={activeStep !== 3} className="step-panel"><Phase3Workspace sourceText={rawText} job={formatJob.job} submitting={formatJob.submitting} loadingBlob={formatJob.loadingBlob} blob={formatJob.blob} error={formatJob.error} estimatedSeconds={formatJob.estimatedSeconds} onLoadBlob={formatJob.loadBlob} onDelete={formatJob.removeSession} /></div>
             </div>
             {submitError && <p className="inline-error workspace-error" role="alert">{submitError}</p>}
           </div>
