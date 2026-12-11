@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, UploadFile
 
 from app.config import get_settings
 from app.services.template_inspector import TemplateInspector
@@ -26,11 +26,9 @@ def presets() -> list[dict[str, object]]:
 
 @router.post("/templates/inspect")
 async def inspect_template(template_file: UploadFile = File(...)) -> dict[str, object]:
-    if template_file.content_type not in {"application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/octet-stream"}:
-        raise HTTPException(status_code=400, detail="INVALID_FILE_TYPE")
     data = await template_file.read()
     try:
         style = TemplateInspector(get_settings()).inspect(data)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise ValueError(str(exc)) from exc
     return style.model_dump()
