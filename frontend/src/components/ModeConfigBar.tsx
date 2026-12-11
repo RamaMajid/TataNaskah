@@ -24,10 +24,10 @@ export function ModeConfigBar({ mode, documentType, language, onModeChange, onDo
     <section className="config-card" aria-labelledby="config-title">
       <div className="config-heading">
         <div>
-          <p className="section-kicker">Tahap 2</p>
-          <h2 id="config-title">Atur cara dokumen diproses</h2>
+          <p className="section-kicker">Aturan penyuntingan</p>
+          <h2 id="config-title">Pilih pagar suara penulis</h2>
         </div>
-        <p>Pilihan dikirim bersama draf.</p>
+        <p>Mode tetap mengikuti kontrak API.</p>
       </div>
 
       <fieldset className="mt-6">

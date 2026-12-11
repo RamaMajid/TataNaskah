@@ -34,7 +34,7 @@ describe("Phase3Workspace", () => {
   it("switches mobile result tabs and reuses downloaded blob for download", async () => {
     const user = userEvent.setup();
     const onLoadBlob = vi.fn().mockResolvedValue(new Blob(["docx"]));
-    render(<Phase3Workspace job={completedJob} submitting={false} loadingBlob={false} blob={null} error={null} onLoadBlob={onLoadBlob} onDelete={vi.fn().mockResolvedValue(true)} />);
+    render(<Phase3Workspace sourceText="Naskah contoh." job={completedJob} submitting={false} loadingBlob={false} blob={null} error={null} onLoadBlob={onLoadBlob} onDelete={vi.fn().mockResolvedValue(true)} />);
     await user.click(screen.getByRole("tab", { name: "Audit perubahan" }));
     await user.click(screen.getByRole("tab", { name: "Perubahan Format" }));
     expect(screen.getByText("Font diseragamkan")).toBeInTheDocument();

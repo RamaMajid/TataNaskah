@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title-tn-b-icon-color">
+  <title id="title-tn-b-icon-color">Tatanaskah — Concept B Classic-Modern Monogram T Icon (color)</title>
+  <g id="symbol">
+    <!-- Editorial folio margin brackets (top-left & bottom-right, extra breathing room) -->
+    <path id="margin-tl" fill="#A8646E" d="M 20 82 V 20 H 82 V 34 H 34 V 82 Z"/>
+    <path id="margin-br" fill="#A8646E" d="M 236 174 V 236 H 174 V 222 H 222 V 174 Z"/>
+    <!-- Classic-modern high-contrast serif monogram T with carved editorial nib eye -->
+    <path id="monogram-t" fill="#6E1E2A" fill-rule="evenodd"
+          d="M 48 50 H 208 V 92 H 196
+             C 193 74 184 66 162 66 H 146 V 192
+             C 146 200 151 203 172 204 V 214 H 84 V 204
+             C 105 203 110 200 110 192 V 66 H 94
+             C 72 66 63 74 60 92 H 48 Z
+             M 128 96 L 135.5 124 L 128 152 L 120.5 124 Z"/>
+  </g>
+</svg>

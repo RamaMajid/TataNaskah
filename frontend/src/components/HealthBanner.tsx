@@ -22,6 +22,6 @@ export function HealthBanner() {
     return () => { active = false; };
   }, []);
 
-  if (state === "ready") return <p className="text-xs text-muted" role="status">Server siap{version ? `, versi ${version}` : ""}.</p>;
-  return <div className="border border-[#e5c878] bg-[var(--status-warning-bg)] px-3 py-2 text-xs text-[var(--status-warning-text)]" role="status" aria-live="polite"><span className="font-semibold">{state === "checking" ? "Memeriksa server..." : "Menyiapkan server..."}</span>{state === "waking" && <span className="ml-1">Coba lagi sebentar.</span>}</div>;
+  if (state === "ready") return <p className="health-banner" role="status">Server siap{version ? `, versi ${version}` : ""}.</p>;
+  return <div className="health-banner" role="status" aria-live="polite"><strong>{state === "checking" ? "Memeriksa server..." : "Menyiapkan server..."}</strong>{state === "waking" && <span> Coba lagi sebentar.</span>}</div>;
 }

@@ -57,7 +57,7 @@ export function TemplatePicker({ source, customFile, presetId, onSourceChange, o
   return (
     <div>
       <div className="card-heading">
-        <p className="section-kicker">Acuan format</p>
+        <p className="section-kicker">Acuan Format Naskah</p>
         <h2 id="template-title">Pilih gaya tujuan</h2>
         <p>Gunakan pedoman sendiri, preset, atau gaya dominan dari naskah.</p>
       </div>
