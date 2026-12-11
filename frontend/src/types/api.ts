@@ -1,6 +1,7 @@
 export type JobStatus =
   | "queued"
   | "extracting"
+  | "inspecting_template"
   | "processing_ai"
   | "building_docx"
   | "completed"

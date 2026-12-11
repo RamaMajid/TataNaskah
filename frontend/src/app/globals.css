@@ -223,8 +223,11 @@ p, li { text-wrap: pretty; }
 .preview-toolbar { border-bottom: 1px solid var(--color-border); padding-bottom: 1rem; }
 .zoom-button, .diff-action { min-height: 2.5rem; border: 1px solid var(--color-border); background: var(--color-surface); padding: 0 0.7rem; color: var(--color-muted-ink); font-size: 0.7rem; }
 .zoom-button:hover, .zoom-button[aria-pressed="true"], .diff-action:hover, .diff-action[aria-pressed="true"] { border-color: var(--color-primary); background: var(--color-primary); color: var(--color-bg-cream); }
-.preview-viewport { min-height: 28rem; overflow-x: auto; margin: 1.25rem -1.25rem -1.25rem; background: var(--color-bg-cream); padding: 2rem; overscroll-behavior: contain; }
-.docx-preview-container { min-width: min(680px, 100%); margin-inline: auto; transform-origin: top center; }
+.preview-viewport { min-height: 28rem; overflow: auto; margin: 1.25rem -1.25rem -1.25rem; background: var(--color-bg-cream); padding: 1rem; overscroll-behavior: contain; }
+.docx-preview-frame { position: relative; min-width: 100%; margin-inline: auto; }
+.docx-preview-container { width: max-content; margin-inline: auto; transform-origin: top left; }
+.docx-preview-container .docx-wrapper { padding: 1rem !important; background: transparent !important; align-items: flex-start !important; }
+.docx-preview-container .docx-wrapper > section.docx { margin-bottom: 1rem !important; box-shadow: 0 2px 12px rgba(35, 27, 27, 0.16) !important; }
 .audit-tabs { margin: 1rem -1.25rem 0; }
 .audit-panel { padding-top: 1rem; }
 .diff-list, .format-list { display: grid; gap: 0.75rem; margin: 1rem 0 0; padding: 0; list-style: none; }
@@ -300,8 +303,8 @@ p, li { text-wrap: pretty; }
   .export-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .export-actions > * { min-width: 0; padding-inline: 0.5rem; }
   .config-fields { grid-template-columns: 1fr; }
-  .preview-viewport { padding: 1rem; }
-  .docx-preview-container { min-width: 620px; }
+  .preview-viewport { padding: 0.75rem; }
+  .docx-preview-container .docx-wrapper { padding: 0.75rem !important; }
   .panel-title, .result-header h2 { overflow-wrap: break-word; }
   .format-fieldset, .progress-card, .preview-card, .audit-card { min-width: 0; }
   .principles-section { padding-block: 2.75rem 3.25rem; }

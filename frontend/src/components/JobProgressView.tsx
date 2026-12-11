@@ -12,6 +12,7 @@ interface JobProgressViewProps {
 const labels: Record<string, string> = {
   queued: "Menunggu antrean",
   extracting: "Mengekstrak dokumen",
+  inspecting_template: "Memeriksa template",
   processing_ai: "Memeriksa isi dokumen",
   building_docx: "Menyusun file DOCX",
   completed: "Dokumen selesai",

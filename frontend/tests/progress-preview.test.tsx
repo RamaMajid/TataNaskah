@@ -33,6 +33,7 @@ describe("phase 3 progress and preview", () => {
     await waitFor(() => expect(renderAsync).toHaveBeenCalledTimes(1));
     await user.click(screen.getByRole("button", { name: "125%" }));
     expect(screen.getByRole("button", { name: "125%" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Pas layar" })).toBeInTheDocument();
     unmount();
     expect(document.querySelector(".docx-preview-container")?.childElementCount ?? 0).toBe(0);
   });
