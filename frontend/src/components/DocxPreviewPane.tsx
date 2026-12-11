@@ -15,6 +15,7 @@ export function DocxPreviewPane({ blob, loading }: DocxPreviewPaneProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState<Zoom | "fit">("fit");
   const [fitZoom, setFitZoom] = useState(0.75);
+  const [contentSize, setContentSize] = useState({ width: 1, height: 1 });
   const [renderError, setRenderError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -23,7 +24,8 @@ export function DocxPreviewPane({ blob, loading }: DocxPreviewPaneProps) {
     if (!container) return;
     container.replaceChildren();
     setRenderError(null);
-    setFitZoom(0.75);
+    setFitZoom(1);
+    setContentSize({ width: 1, height: 1 });
     if (!blob) return;
 
     void import("docx-preview").then(async ({ renderAsync }) => {
@@ -31,9 +33,11 @@ export function DocxPreviewPane({ blob, loading }: DocxPreviewPaneProps) {
       await renderAsync(blob, containerRef.current, undefined, { inWrapper: true, ignoreWidth: false });
       if (!active || !viewportRef.current || !containerRef.current) return;
       const page = containerRef.current.querySelector<HTMLElement>("section.docx");
+      const renderedWidth = page?.offsetWidth || containerRef.current.scrollWidth;
+      const renderedHeight = containerRef.current.scrollHeight;
       const availableWidth = Math.max(1, viewportRef.current.clientWidth - 32);
-      const pageWidth = page?.getBoundingClientRect().width || containerRef.current.scrollWidth;
-      setFitZoom(Math.min(1, availableWidth / Math.max(1, pageWidth)));
+      setContentSize({ width: renderedWidth, height: renderedHeight });
+      setFitZoom(Math.min(1, availableWidth / Math.max(1, renderedWidth)));
     }).catch(() => {
       if (active) setRenderError("Pratinjau belum dapat dirender. File tetap dapat diunduh.");
     });
@@ -48,15 +52,19 @@ export function DocxPreviewPane({ blob, loading }: DocxPreviewPaneProps) {
     const updateFitZoom = () => {
       const viewport = viewportRef.current;
       const container = containerRef.current;
-      const page = container?.querySelector<HTMLElement>("section.docx");
-      if (!viewport || !page) return;
-      setFitZoom(Math.min(1, Math.max(0.25, (viewport.clientWidth - 32) / page.getBoundingClientRect().width)));
+      if (!viewport || !container) return;
+      const renderedWidth = container.scrollWidth;
+      const renderedHeight = container.scrollHeight;
+      setContentSize({ width: renderedWidth, height: renderedHeight });
+      setFitZoom(Math.min(1, Math.max(0.25, (viewport.clientWidth - 32) / renderedWidth)));
     };
     window.addEventListener("resize", updateFitZoom);
     return () => window.removeEventListener("resize", updateFitZoom);
   }, [blob]);
 
   const scale = zoom === "fit" ? fitZoom : zoom;
+  const frameWidth = Math.max(1, contentSize.width * scale);
+  const frameHeight = Math.max(1, contentSize.height * scale);
 
   return (
     <section className="preview-card" aria-labelledby="preview-title">
@@ -71,7 +79,7 @@ export function DocxPreviewPane({ blob, loading }: DocxPreviewPaneProps) {
         {loading && <p className="empty-copy" role="status">Mengambil file hasil...</p>}
         {!loading && !blob && <p className="empty-copy">Pratinjau akan muncul setelah dokumen selesai.</p>}
         {renderError && <p className="queue-note" role="alert">{renderError}</p>}
-        <div className="docx-preview-frame" style={{ width: `calc(100% * ${scale})`, height: `calc(100% * ${scale})` }}>
+        <div className="docx-preview-frame" style={{ width: frameWidth, height: frameHeight }}>
           <div ref={containerRef} className="docx-preview-container" style={{ transform: `scale(${scale})` }} />
         </div>
       </div>

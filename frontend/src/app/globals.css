@@ -205,6 +205,11 @@ p, li { text-wrap: pretty; }
 .privacy-banner strong { color: var(--color-ink); }
 .result-tabs { display: none; }
 .result-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(20rem, 0.8fr); gap: 1rem; }
+.result-panel { min-width: 0; }
+.result-panel.is-mobile-hidden { display: block; }
+@media (max-width: 1023px) {
+  .result-panel.is-mobile-hidden { display: none; }
+}
 .progress-card, .preview-card, .audit-card { overflow: clip; border: 1px solid var(--color-border); background: var(--color-surface); padding: 1.25rem; }
 .progress-heading h2 { font-size: 1.35rem; }
 .progress-heading { align-items: center; }

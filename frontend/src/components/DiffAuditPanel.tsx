@@ -9,7 +9,7 @@ interface DiffAuditPanelProps { diffItems: DiffItem[]; formattingSummary: string
 type AuditTab = "typo" | "format";
 
 export function DiffAuditPanel({ diffItems, formattingSummary }: DiffAuditPanelProps) {
-  const [tab, setTab] = useState<AuditTab>("typo");
+  const [tab, setTab] = useState<AuditTab>(diffItems.length > 0 ? "typo" : "format");
   const [query, setQuery] = useState("");
   const [decisions, setDecisions] = useState<Record<string, "accepted" | "rejected">>({});
   const filtered = useMemo(() => diffItems.filter((item) => `${item.original} ${item.corrected} ${item.reason}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())), [diffItems, query]);
