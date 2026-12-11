@@ -31,7 +31,7 @@ Lightweight operational tracking for active ephemeral jobs (auto-pruned after 24
 | Column | Type | Constraints | Description |
 | :--- | :--- | :--- | :--- |
 | `id` | `UUID` | `PRIMARY KEY` | Unguessable job capability token |
-| `status` | `VARCHAR(24)` | `NOT NULL CHECK (status IN ('queued', 'extracting', 'processing_ai', 'building_docx', 'completed', 'failed', 'expired'))` | Current pipeline stage |
+| `status` | `VARCHAR(32)` | `NOT NULL CHECK (status IN ('queued', 'extracting', 'inspecting_template', 'processing_ai', 'building_docx', 'completed', 'failed', 'expired'))` | Current pipeline stage |
 | `mode` | `VARCHAR(24)` | `NOT NULL CHECK (mode IN ('format_only', 'typo_only', 'format_and_typo'))` | Selected processing mode |
 | `template_source` | `VARCHAR(24)` | `NOT NULL CHECK (template_source IN ('custom_upload', 'preset', 'auto_infer'))` | Template source mode |
 | `language` | `VARCHAR(16)` | `NOT NULL` | `auto`, `id`, `en`, or `mixed` |

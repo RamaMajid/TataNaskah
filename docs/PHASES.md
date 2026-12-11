@@ -53,7 +53,7 @@ Indicative total: **16–23 days** for a single developer with AI coding assista
 
 ### Scope
 
-- Implement chunk splitter (`~12–15 paragraphs` per chunk with 1-paragraph context overlap).
+- Implement chunk splitter (`~20 paragraphs` per chunk with 1-paragraph context overlap).
 - Integrate `google-genai` (Gemini Free Tier) with strict Pydantic `response_schema`.
 - Implement token-bucket rate limiter, `asyncio.Semaphore(2)`, and exponential backoff for `429` responses.
 - Implement `format_only` verbatim guard and `typo_only` / `format_and_typo` bilingual (`id` & `en`) diff generator.

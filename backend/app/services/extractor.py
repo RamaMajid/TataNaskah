@@ -19,9 +19,10 @@ class DocumentExtractor:
     def __init__(self, settings: Settings | None = None):
         self.settings = settings or Settings()
 
-    def from_docx(self, data: bytes) -> DocumentIR:
+    def from_docx(self, data: bytes, *, validated: bool = False) -> DocumentIR:
         try:
-            validate_docx(data, settings=self.settings, max_bytes=self.settings.max_draft_bytes)
+            if not validated:
+                validate_docx(data, settings=self.settings, max_bytes=self.settings.max_draft_bytes)
             document = Document(io.BytesIO(data))
         except (ValueError, Exception) as exc:
             if isinstance(exc, ValueError):
@@ -54,6 +55,7 @@ class DocumentExtractor:
                     block_id=f"b-{index}",
                     text=paragraph.text,
                     style_name=paragraph.style.name if paragraph.style else None,
+                    semantic_role=self.detect_role(paragraph.text, paragraph.style.name if paragraph.style else None),
                     runs=runs,
                     line_spacing=float(paragraph_format.line_spacing) if isinstance(paragraph_format.line_spacing, (int, float)) else None,
                     alignment=alignment,
@@ -66,9 +68,10 @@ class DocumentExtractor:
             blocks.append(Block(block_id=f"b-{index}", block_type="table", rows=rows, text="\n".join(" | ".join(row) for row in rows)))
         return DocumentIR(source_type="docx", blocks=blocks, metadata={"paragraph_count": len(document.paragraphs), "table_count": len(document.tables)})
 
-    def from_pdf(self, data: bytes) -> DocumentIR:
+    def from_pdf(self, data: bytes, *, validated: bool = False) -> DocumentIR:
         try:
-            validate_pdf(data, max_bytes=self.settings.max_draft_bytes)
+            if not validated:
+                validate_pdf(data, max_bytes=self.settings.max_draft_bytes)
             pdf = fitz.open(stream=data, filetype="pdf")
         except (ValueError, fitz.FileDataError) as exc:
             raise ExtractionError(str(exc) if isinstance(exc, ValueError) else "INVALID_FILE_TYPE") from exc
@@ -83,14 +86,15 @@ class DocumentExtractor:
                 if not text:
                     continue
                 text = self._merge_pdf_lines(text)
-                blocks.append(Block(block_id=f"b-{len(blocks) + 1}", text=text))
+                blocks.append(Block(block_id=f"b-{len(blocks) + 1}", text=text, semantic_role=self.detect_role(text)))
         if not blocks:
             raise ExtractionError("EMPTY_OR_SCANNED_PDF")
         return DocumentIR(source_type="pdf", blocks=blocks, metadata={"page_count": pdf.page_count})
 
-    def from_text(self, text: str) -> DocumentIR:
+    def from_text(self, text: str, *, validated: bool = False) -> DocumentIR:
         try:
-            validate_raw_text(text, max_chars=self.settings.max_raw_text_chars)
+            if not validated:
+                validate_raw_text(text, max_chars=self.settings.max_raw_text_chars)
         except ValueError as exc:
             raise ExtractionError(str(exc)) from exc
         blocks: list[Block] = []
@@ -102,12 +106,17 @@ class DocumentExtractor:
         return DocumentIR(source_type="text", blocks=blocks)
 
     @staticmethod
-    def detect_role(text: str) -> str | None:
+    def detect_role(text: str, style_name: str | None = None) -> str | None:
         normalized = text.strip().upper()
-        if re.match(r"^BAB\s+[IVXLCDM0-9]+", normalized):
+        style = (style_name or "").lower()
+        if style == "title":
+            return "title"
+        if "heading 1" in style or re.match(r"^BAB\s+[IVXLCDM0-9]+", normalized):
             return "chapter_heading"
-        if re.match(r"^\d+(?:\.\d+){1,3}\s+", text.strip()):
+        if "heading 2" in style or re.match(r"^\d+(?:\.\d+){1,3}\s+", text.strip()):
             return "sub_heading_1"
+        if "heading 3" in style:
+            return "sub_heading_2"
         if normalized in {"ABSTRACT", "ABSTRAK"}:
             return "abstract_en" if normalized == "ABSTRACT" else "abstract_id"
         if normalized in {"DAFTAR PUSTAKA", "REFERENCES", "BIBLIOGRAPHY"}:

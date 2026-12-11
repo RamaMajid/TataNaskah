@@ -17,7 +17,7 @@ from app.services.docx_builder import DocxBuilder
 from app.services.extractor import DocumentExtractor, ExtractionError
 from app.services.job_store import JobRecord, job_store
 from app.services.template_inspector import TemplateInspector
-from app.services.validation import validate_docx, validate_pdf
+from app.services.validation import validate_docx, validate_pdf, validate_raw_text
 
 router = APIRouter()
 settings = get_settings()
@@ -70,20 +70,15 @@ async def create_job(
     job_id, workspace = workspace_manager.create()
     try:
         draft_bytes, original_name, source_type = await _read_draft(draft_file, raw_text)
-        document = extractor.from_docx(draft_bytes) if source_type == "docx" else extractor.from_pdf(draft_bytes) if source_type == "pdf" else extractor.from_text(draft_bytes.decode("utf-8"))
         template_bytes = None
         if template_file:
             template_bytes = await template_file.read()
             validate_docx(template_bytes, settings=settings, max_bytes=settings.max_template_bytes)
         elif preset_id:
             template_bytes = PRESETS[preset_id].read_bytes()
-        style = inspector.inspect(template_bytes, "custom_upload" if template_file else "preset") if template_bytes else inspector.auto_infer(document)
         record = await job_store.create(job_id, workspace, original_name, settings.workspace_ttl_minutes)
-        record.total_chunks = len(AIProcessor.chunk_blocks(document.blocks))
-        record.style = style
-        record.current_step = "Menunggu proses"
-        background_tasks.add_task(_run_job, record, document, draft_bytes if source_type == "docx" else None, template_bytes, mode, language, document_type, style)
-        return JobCreateResponse(job_id=job_id, status="queued", total_chunks=record.total_chunks, expires_at=record.expires_at)
+        background_tasks.add_task(_run_job, record, draft_bytes, source_type, template_bytes, mode, template_source, language, document_type)
+        return JobCreateResponse(job_id=job_id, status="queued", total_chunks=0, expires_at=record.expires_at)
     except (ValueError, ExtractionError) as exc:
         workspace_manager.remove(job_id)
         raise _invalid(str(exc)) from exc
@@ -94,8 +89,7 @@ async def create_job(
 
 async def _read_draft(draft_file: UploadFile | None, raw_text: str | None) -> tuple[bytes, str, str]:
     if raw_text is not None:
-        if len(raw_text) > settings.max_raw_text_chars:
-            raise ValueError("TEXT_TOO_LARGE")
+        validate_raw_text(raw_text, max_chars=settings.max_raw_text_chars)
         return raw_text.encode("utf-8"), "pasted_text", "text"
     assert draft_file is not None
     data = await draft_file.read()
@@ -110,17 +104,35 @@ async def _read_draft(draft_file: UploadFile | None, raw_text: str | None) -> tu
     raise ValueError("INVALID_FILE_TYPE")
 
 
-async def _run_job(record: JobRecord, document, draft_bytes: bytes | None, template_bytes: bytes | None, mode: str, language: str, document_type: str, style) -> None:
+async def _run_job(record: JobRecord, draft_bytes: bytes, source_type: str, template_bytes: bytes | None, mode: str, template_source: str, language: str, document_type: str) -> None:
     try:
+        record.status = "extracting"
+        record.current_step = "Mengekstrak dokumen"
+        document = extractor.from_docx(draft_bytes, validated=True) if source_type == "docx" else extractor.from_pdf(draft_bytes, validated=True) if source_type == "pdf" else extractor.from_text(draft_bytes.decode("utf-8"), validated=True)
+        record.total_chunks = len(AIProcessor.chunk_blocks(document.blocks))
+
+        record.status = "inspecting_template"
+        record.current_step = "Memeriksa template"
+        if template_bytes:
+            style = inspector.inspect(template_bytes, "custom_upload" if template_source == "custom_upload" else "preset", validated=True)
+        else:
+            style = inspector.auto_infer(document)
+        record.style = style
+
         record.status = "processing_ai"
         record.current_step = "Menganalisis struktur dokumen"
-        result = await AIProcessor(settings).process(document, mode, language)
+
+        async def on_chunk_complete(completed: int, total: int) -> None:
+            record.completed_chunks = completed
+            record.total_chunks = total
+
+        result = await AIProcessor(settings).process(document, mode, language, on_chunk_complete)
         record.completed_chunks = result.chunks_completed
         record.diff_items = result.diff_items
         record.notes.extend(result.notes)
         record.status = "building_docx"
         record.current_step = "Membangun DOCX"
-        layout_bytes = draft_bytes if mode == "typo_only" and draft_bytes else template_bytes
+        layout_bytes = draft_bytes if mode == "typo_only" and source_type == "docx" else template_bytes
         output_name = f"TataNaskah_{Path(record.original_name).stem}.docx"
         output_path = record.workspace / "output.docx"
         DocxBuilder().build(document, style, result.decisions, mode, output_path, layout_bytes, document_type)
@@ -134,6 +146,16 @@ async def _run_job(record: JobRecord, document, draft_bytes: bytes | None, templ
         record.error_code = str(exc)[:100]
 
 
+def _job_progress(record: JobRecord) -> int:
+    if record.status == "completed":
+        return 100
+    if record.status == "building_docx":
+        return 95
+    if record.status == "processing_ai" and record.total_chunks:
+        return 20 + min(70, int(record.completed_chunks / record.total_chunks * 70))
+    return {"queued": 0, "extracting": 10, "inspecting_template": 20}.get(record.status, 0)
+
+
 async def _consume_job(job_id: str) -> None:
     record = await job_store.delete(job_id)
     if record:
@@ -145,7 +167,7 @@ async def get_job(job_id: str):
     record = await job_store.get(job_id)
     if not record:
         raise HTTPException(status_code=404, detail="JOB_NOT_FOUND")
-    progress = 100 if record.status == "completed" else min(99, int(record.completed_chunks / record.total_chunks * 100)) if record.total_chunks else 0
+    progress = _job_progress(record)
     return JobStatusResponse(job_id=record.job_id, status=record.status, progress_percent=progress, current_step=record.current_step, total_chunks=record.total_chunks, completed_chunks=record.completed_chunks, style_applied=record.style.model_dump() if record.style else None, formatting_summary=record.formatting_summary, diff_items=[item.model_dump() for item in record.diff_items], download_ready=record.status == "completed" and (record.workspace / "output.docx").exists(), error_code=record.error_code, notes=record.notes, expires_at=record.expires_at)
 
 

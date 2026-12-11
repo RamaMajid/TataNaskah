@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import hashlib
 import io
 import statistics
 from collections import Counter
+from collections import OrderedDict
 
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -14,16 +16,31 @@ from app.schemas.style import FontSpec, HeadingSpec, MarginSpec, StyleSpec
 from app.services.validation import validate_docx
 
 
+_STYLE_CACHE: OrderedDict[tuple[str, str], StyleSpec] = OrderedDict()
+_MAX_STYLE_CACHE = 32
+
+
 class TemplateInspector:
     def __init__(self, settings: Settings | None = None):
         self.settings = settings or Settings()
 
-    def inspect(self, data: bytes, source: str = "custom_upload") -> StyleSpec:
-        validate_docx(data, settings=self.settings, max_bytes=self.settings.max_template_bytes)
-        return self._inspect_document(Document(io.BytesIO(data)), source)
+    def inspect(self, data: bytes, source: str = "custom_upload", *, validated: bool = False) -> StyleSpec:
+        if not validated:
+            validate_docx(data, settings=self.settings, max_bytes=self.settings.max_template_bytes)
+        key = (source, hashlib.sha256(data).hexdigest())
+        cached = _STYLE_CACHE.get(key)
+        if cached is not None:
+            _STYLE_CACHE.move_to_end(key)
+            return cached.model_copy(deep=True)
+        style = self._inspect_document(Document(io.BytesIO(data)), source)
+        _STYLE_CACHE[key] = style
+        _STYLE_CACHE.move_to_end(key)
+        if len(_STYLE_CACHE) > _MAX_STYLE_CACHE:
+            _STYLE_CACHE.popitem(last=False)
+        return style.model_copy(deep=True)
 
     def inspect_path(self, path: str, source: str = "preset") -> StyleSpec:
-        return self.inspect(open(path, "rb").read(), source)
+        return self.inspect(open(path, "rb").read(), source, validated=True)
 
     def auto_infer(self, document: DocumentIR) -> StyleSpec:
         if document.source_type != "docx":

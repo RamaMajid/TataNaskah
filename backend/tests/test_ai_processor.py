@@ -16,9 +16,8 @@ def document(count: int = 17) -> DocumentIR:
 
 def test_chunking_keeps_all_blocks_and_context_overlap():
     chunks = AIProcessor.chunk_blocks(document().blocks)
-    assert len(chunks) == 2
-    assert [b.block_id for b in chunks[0]] == [f"b-{i}" for i in range(15)]
-    assert [b.block_id for b in chunks[1]] == ["b-14", "b-15", "b-16"]
+    assert len(chunks) == 1
+    assert [b.block_id for b in chunks[0]] == [f"b-{i}" for i in range(17)]
 
 
 def test_format_only_is_verbatim_and_uses_fallback():
@@ -26,6 +25,19 @@ def test_format_only_is_verbatim_and_uses_fallback():
     assert result.fallback_used is True
     assert result.diff_items == []
     assert [item.corrected_text for item in result.decisions] == [None, None]
+
+
+def test_format_only_skips_requester():
+    calls = 0
+
+    async def request(_: str) -> ChunkDecision:
+        nonlocal calls
+        calls += 1
+        return ChunkDecision()
+
+    result = asyncio.run(AIProcessor(Settings(gemini_api_key="test"), request).process(document(2), "format_only"))
+    assert calls == 0
+    assert result.fallback_used is True
 
 
 def test_typo_diff_and_similarity_guard():

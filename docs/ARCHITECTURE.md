@@ -66,8 +66,8 @@ Google AI Studio                    Supabase PostgreSQL (Optional)
 ## 4. Document processing pipeline
 
 1. **Ingestion & Validation:**
-   - Backend creates an isolated workspace `/tmp/tatanaskah/{job_id}/`.
-   - Validates draft input (`.docx`, `.pdf`, or raw text) and optional custom template `.docx`.
+   - Backend creates an isolated workspace `/tmp/tatanaskah/{job_id}/` and returns `202` after buffering and validating input.
+   - Background job extracts the draft and inspects the optional custom template while reporting `extracting` and `inspecting_template` statuses.
 2. **Draft Extraction -> `DocumentIR`:**
    - **`.docx`:** Reads paragraphs, run formatting (`bold`, `italic`, `underline`, `superscript`, `subscript`), existing styles, and tables via `python-docx`.
    - **`.pdf`:** Extracts text blocks with bounding boxes and font sizes via `PyMuPDF` (`fitz`), merging broken line wraps into coherent paragraphs and inferring headings from font-size jumps.
@@ -77,9 +77,9 @@ Google AI Studio                    Supabase PostgreSQL (Optional)
    - **`preset`:** Loads a pre-inspected `.docx` base file from `backend/templates/presets/`.
    - **`auto_infer`:** Computes mode/median font family, font size, line spacing, and alignment across the uploaded `.docx` body paragraphs (or uses clean editorial defaults for `.pdf`/text) so inconsistent sections harmonize with the document's own dominant style.
 4. **Chunked AI Analysis (Rate-Limit Safe):**
-   - Groups `DocumentIR` blocks into chunks of ~12–15 paragraphs (or ~2,500–3,500 characters) with 1-paragraph read-only context overlap.
-   - A global `asyncio.Semaphore(2)` and token-bucket rate limiter pace requests to stay safely under Gemini Free Tier RPM/TPM limits, with exponential backoff on HTTP `429`.
-   - In `format_only` mode, the AI returns **only** `block_id -> semantic_role` mappings (zero text returned, guaranteeing 100% verbatim text preservation).
+   - Groups `DocumentIR` blocks into chunks of ~20 paragraphs with 1-paragraph read-only context overlap.
+   - A process-wide `asyncio.Semaphore(2)` and token-bucket rate limiter pace requests to stay safely under Gemini Free Tier RPM/TPM limits, with exponential backoff on HTTP `429`.
+   - In `format_only` mode, deterministic role detection handles headings and body blocks without an AI request, guaranteeing 100% verbatim text preservation.
    - In `typo_only` and `format_and_typo` modes, the AI returns `semantic_role` plus `corrected_text` and a structured `changes[]` array for blocks containing actual typos/punctuation errors.
 5. **DOCX Reconstruction:**
    - Clones the target template `.docx` (for `custom_upload` or `preset`) or creates a styled `.docx` from `StyleSpec` (for `auto_infer` or `typo_only`).

@@ -16,6 +16,9 @@ from app.schemas.ir import Block, DocumentIR
 Mode = Literal["format_only", "typo_only", "format_and_typo"]
 Language = Literal["auto", "id", "en", "mixed"]
 AIRequester = Callable[[str], Awaitable[ChunkDecision] | ChunkDecision]
+ChunkProgress = Callable[[int, int], Awaitable[None] | None]
+_AI_SEMAPHORE = asyncio.Semaphore(2)
+_AI_BUCKET = None
 
 
 class ProcessingResult(BaseModel):
@@ -51,10 +54,13 @@ class TokenBucket:
 
 class AIProcessor:
     def __init__(self, settings: Settings | None = None, requester: AIRequester | None = None):
+        global _AI_BUCKET
         self.settings = settings or Settings()
         self.requester = requester or self._build_gemini_requester()
-        self.semaphore = asyncio.Semaphore(2)
-        self.bucket = TokenBucket()
+        self.semaphore = _AI_SEMAPHORE
+        if _AI_BUCKET is None:
+            _AI_BUCKET = TokenBucket()
+        self.bucket = _AI_BUCKET
 
     def _build_gemini_requester(self) -> AIRequester | None:
         if not self.settings.ai_available:
@@ -111,7 +117,7 @@ class AIProcessor:
         return request
 
     @staticmethod
-    def chunk_blocks(blocks: Sequence[Block], size: int = 15) -> list[list[Block]]:
+    def chunk_blocks(blocks: Sequence[Block], size: int = 20) -> list[list[Block]]:
         if not blocks:
             return []
         chunks: list[list[Block]] = []
@@ -122,9 +128,9 @@ class AIProcessor:
             chunks.append(chunk)
         return chunks
 
-    async def process(self, document: DocumentIR, mode: Mode, language: Language = "auto") -> ProcessingResult:
+    async def process(self, document: DocumentIR, mode: Mode, language: Language = "auto", on_chunk_complete: ChunkProgress | None = None) -> ProcessingResult:
         chunks = self.chunk_blocks(document.blocks)
-        if not self.settings.ai_available or self.requester is None:
+        if mode == "format_only" or not self.settings.ai_available or self.requester is None:
             decisions = self._fallback_decisions(document.blocks)
             return ProcessingResult(
                 decisions=decisions,
@@ -133,10 +139,25 @@ class AIProcessor:
                 chunks_completed=len(chunks),
                 ai_used=False,
                 fallback_used=True,
-                notes=["Gemini tidak tersedia; pemetaan struktur rule-based digunakan."] if mode == "format_only" else ["GEMINI_API_KEY kosong; koreksi AI dilewati."],
+                notes=["Mode format-only memakai pemetaan struktur rule-based tanpa panggilan AI."] if mode == "format_only" else ["GEMINI_API_KEY kosong; koreksi AI dilewati."],
             )
 
-        results = await asyncio.gather(*(self._process_chunk(chunk, mode) for chunk in chunks), return_exceptions=True)
+        completed = 0
+        progress_lock = asyncio.Lock()
+
+        async def process_chunk(chunk: list[Block]) -> list[BlockDecision]:
+            nonlocal completed
+            try:
+                return await self._process_chunk(chunk, mode)
+            finally:
+                if on_chunk_complete:
+                    async with progress_lock:
+                        completed += 1
+                        callback_result = on_chunk_complete(completed, len(chunks))
+                        if inspect.isawaitable(callback_result):
+                            await callback_result
+
+        results = await asyncio.gather(*(process_chunk(chunk) for chunk in chunks), return_exceptions=True)
         decisions: list[BlockDecision] = []
         notes: list[str] = []
         fallback_used = False

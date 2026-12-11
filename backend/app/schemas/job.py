@@ -4,7 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
-JobStatus = Literal["queued", "extracting", "processing_ai", "building_docx", "completed", "failed", "expired"]
+JobStatus = Literal["queued", "extracting", "inspecting_template", "processing_ai", "building_docx", "completed", "failed", "expired"]
 Mode = Literal["format_only", "typo_only", "format_and_typo"]
 TemplateSource = Literal["custom_upload", "preset", "auto_infer"]
 Language = Literal["auto", "id", "en", "mixed"]

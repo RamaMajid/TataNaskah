@@ -80,8 +80,9 @@ backend/
     - `preset_id`: optional string (required when `template_source == "preset"`)
     - `language`: `"auto" | "id" | "en" | "mixed"` (default `"auto"`)
     - `document_type`: `"skripsi" | "jurnal" | "umum"` (default `"umum"`)
-  - Returns `202 Accepted`:
-    `{ "job_id": "<uuid>", "status": "queued", "total_chunks": 6, "expires_at": "..." }`
+  - Returns `202 Accepted` immediately after input validation and upload buffering:
+    `{ "job_id": "<uuid>", "status": "queued", "total_chunks": 0, "expires_at": "..." }`
+  - Background status sequence: `queued` -> `extracting` -> `inspecting_template` -> `processing_ai` -> `building_docx` -> `completed` (or `failed`). `total_chunks` becomes available after extraction.
 
 - `GET /api/jobs/{job_id}`
   - Returns job progress, detected `StyleSpec`, formatting summary, and `diff_items`:

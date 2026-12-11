@@ -24,6 +24,7 @@ def test_job_lifecycle():
     with TestClient(app) as client:
         response = client.post("/api/jobs", files={"draft_file": ("draft.docx", draft_bytes(), "application/vnd.openxmlformats-officedocument.wordprocessingml.document")}, data={"mode": "format_only", "template_source": "auto_infer", "document_type": "umum"})
         assert response.status_code == 202
+        assert response.json()["total_chunks"] == 0
         job_id = response.json()["job_id"]
         for _ in range(20):
             status_response = client.get(f"/api/jobs/{job_id}")

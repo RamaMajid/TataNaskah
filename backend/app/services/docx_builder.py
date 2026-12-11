@@ -51,6 +51,7 @@ class DocxBuilder:
                 self._replace_paragraph_text(paragraph, corrected[block.block_id])
 
     def _append_blocks(self, target: Document, document: DocumentIR, decisions: list[BlockDecision], style: StyleSpec) -> None:
+        decisions_by_id = {decision.block_id: decision for decision in decisions}
         corrected = {item.block_id: item.corrected_text for item in decisions if item.corrected_text}
         for block in document.blocks:
             if block.block_type == "table":
@@ -59,7 +60,8 @@ class DocxBuilder:
                     for cell_index, value in enumerate(row):
                         table.cell(row_index, cell_index).text = value
                 continue
-            role = next((decision.semantic_role for decision in decisions if decision.block_id == block.block_id), None) or block.semantic_role
+            role = decisions_by_id.get(block.block_id).semantic_role if block.block_id in decisions_by_id else None
+            role = role or block.semantic_role
             paragraph = target.add_paragraph(style=self._style_for_role(role))
             self._append_runs(paragraph, block, corrected.get(block.block_id, block.text), style)
 
