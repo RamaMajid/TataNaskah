@@ -2,12 +2,11 @@ import React from "react";
 
 interface ProcessingIllustrationProps {
   stage: string;
-  paused: boolean;
 }
 
-export function ProcessingIllustration({ stage, paused }: ProcessingIllustrationProps) {
+export function ProcessingIllustration({ stage }: ProcessingIllustrationProps) {
   return (
-    <div className={`processing-illustration${paused ? " is-paused" : ""}`} data-stage={stage} aria-hidden="true">
+    <div className="processing-illustration" data-stage={stage} aria-hidden="true">
       <svg viewBox="0 0 176 132" focusable="false">
         <g className="paper-stack">
           <rect className="paper paper-back" x="27" y="27" width="112" height="78" rx="3" />

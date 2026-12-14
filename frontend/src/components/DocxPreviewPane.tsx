@@ -2,11 +2,16 @@
 
 import React, { useEffect, useRef, useState } from "react";
 
+import type { DiffItem } from "@/types/api";
+
 interface DocxPreviewPaneProps {
   blob: Blob | null;
   loading: boolean;
+  diffItems?: DiffItem[];
+  markChanges?: boolean;
 }
 
+const noDiffItems: DiffItem[] = [];
 const zooms = [0.5, 0.75, 1, 1.25] as const;
 type Zoom = (typeof zooms)[number];
 
@@ -168,13 +173,96 @@ function measurePreview(container: HTMLElement): { width: number; height: number
   return { width, height: Math.max(1, container.scrollHeight) };
 }
 
-export function DocxPreviewPane({ blob, loading }: DocxPreviewPaneProps) {
+type TextToken = { end: number; start: number; value: string };
+
+function tokenize(value: string): TextToken[] {
+  return Array.from(value.matchAll(/\s+|\S+/gu), (match) => ({ start: match.index ?? 0, end: (match.index ?? 0) + match[0].length, value: match[0] }));
+}
+
+function changedTokenRanges(original: string, corrected: string): Array<{ start: number; end: number }> {
+  const before = tokenize(original);
+  const after = tokenize(corrected);
+  // shortcut: cap diff memory for unusually long blocks; highlight their changed middle until offsets are available.
+  if (before.length * after.length > 250_000) {
+    let start = 0;
+    let end = corrected.length;
+    while (start < original.length && start < end && original[start] === corrected[start]) start += 1;
+    while (end > start && original[original.length - (corrected.length - end) - 1] === corrected[end - 1]) end -= 1;
+    return [{ start: Math.max(0, Math.min(start, end - 1)), end }];
+  }
+
+  const table = Array.from({ length: before.length + 1 }, () => new Uint32Array(after.length + 1));
+  for (let beforeIndex = before.length - 1; beforeIndex >= 0; beforeIndex -= 1) {
+    for (let afterIndex = after.length - 1; afterIndex >= 0; afterIndex -= 1) {
+      table[beforeIndex][afterIndex] = before[beforeIndex].value === after[afterIndex].value
+        ? table[beforeIndex + 1][afterIndex + 1] + 1
+        : Math.max(table[beforeIndex + 1][afterIndex], table[beforeIndex][afterIndex + 1]);
+    }
+  }
+
+  const ranges: Array<{ start: number; end: number }> = [];
+  let beforeIndex = 0;
+  let afterIndex = 0;
+  while (afterIndex < after.length) {
+    if (beforeIndex < before.length && before[beforeIndex].value === after[afterIndex].value) {
+      beforeIndex += 1;
+      afterIndex += 1;
+    } else if (beforeIndex < before.length && table[beforeIndex + 1][afterIndex] >= table[beforeIndex][afterIndex + 1]) {
+      beforeIndex += 1;
+    } else {
+      ranges.push({ start: after[afterIndex].start, end: after[afterIndex].end });
+      afterIndex += 1;
+    }
+  }
+  return ranges;
+}
+
+function markRange(root: HTMLElement, start: number, end: number): void {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const parts: Array<{ node: Text; start: number; end: number }> = [];
+  let position = 0;
+  let node = walker.nextNode() as Text | null;
+  while (node) {
+    const from = Math.max(0, start - position);
+    const to = Math.min(node.length, end - position);
+    if (from < to) parts.push({ node, start: from, end: to });
+    position += node.length;
+    node = walker.nextNode() as Text | null;
+  }
+  for (const part of parts.reverse()) {
+    const range = document.createRange();
+    range.setStart(part.node, part.start);
+    range.setEnd(part.node, part.end);
+    const mark = document.createElement("mark");
+    mark.className = "docx-change-mark";
+    range.surroundContents(mark);
+  }
+}
+
+function markPreviewChanges(container: HTMLElement, diffItems: DiffItem[]): number {
+  const paragraphs = Array.from(container.querySelectorAll<HTMLElement>(".docx-wrapper > section.docx > article p"));
+  const used = new Set<HTMLElement>();
+  let unmatched = 0;
+  for (const item of diffItems) {
+    const matches = paragraphs.filter((element) => !used.has(element) && element.textContent === item.corrected);
+    if (matches.length !== 1) { unmatched += 1; continue; }
+    const paragraph = matches[0];
+    used.add(paragraph);
+    const ranges = changedTokenRanges(item.original, item.corrected);
+    if (ranges.length === 0) { unmatched += 1; continue; }
+    for (const range of ranges.reverse()) markRange(paragraph, range.start, range.end);
+  }
+  return unmatched;
+}
+
+export function DocxPreviewPane({ blob, loading, diffItems = noDiffItems, markChanges = false }: DocxPreviewPaneProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState<Zoom | "fit">("fit");
   const [fitZoom, setFitZoom] = useState(0.75);
   const [contentSize, setContentSize] = useState({ width: 1, height: 1 });
   const [renderError, setRenderError] = useState<string | null>(null);
+  const [unmatchedChanges, setUnmatchedChanges] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -182,6 +270,7 @@ export function DocxPreviewPane({ blob, loading }: DocxPreviewPaneProps) {
     if (!container) return;
     container.replaceChildren();
     setRenderError(null);
+    setUnmatchedChanges(0);
     setFitZoom(1);
     setContentSize({ width: 1, height: 1 });
     if (!blob) return;
@@ -191,6 +280,7 @@ export function DocxPreviewPane({ blob, loading }: DocxPreviewPaneProps) {
       await renderAsync(blob, containerRef.current, undefined, { inWrapper: true, ignoreWidth: false });
       if (typeof document.fonts?.ready?.then === "function") await document.fonts.ready;
       if (!active || !containerRef.current) return;
+      setUnmatchedChanges(markPreviewChanges(containerRef.current, diffItems));
       paginatePreview(containerRef.current);
       if (!active || !viewportRef.current || !containerRef.current) return;
       const { width: renderedWidth, height: renderedHeight } = measurePreview(containerRef.current);
@@ -205,7 +295,11 @@ export function DocxPreviewPane({ blob, loading }: DocxPreviewPaneProps) {
       active = false;
       container.replaceChildren();
     };
-  }, [blob]);
+  }, [blob, diffItems]);
+
+  useEffect(() => {
+    if (containerRef.current) containerRef.current.dataset.markChanges = String(markChanges);
+  }, [markChanges]);
 
   useEffect(() => {
     const updateFitZoom = () => {
@@ -234,11 +328,12 @@ export function DocxPreviewPane({ blob, loading }: DocxPreviewPaneProps) {
         </div>
       </div>
       <div ref={viewportRef} className="preview-viewport">
+        {unmatchedChanges > 0 && <p className="preview-mark-status" role="status">{unmatchedChanges} perubahan hanya tersedia di audit karena tidak dapat dipetakan dengan pasti ke pratinjau.</p>}
         {loading && <p className="empty-copy" role="status">Mengambil file hasil...</p>}
         {!loading && !blob && <p className="empty-copy">Pratinjau akan muncul setelah dokumen selesai.</p>}
         {renderError && <p className="queue-note" role="alert">{renderError}</p>}
         <div className="docx-preview-frame" style={{ width: frameWidth, height: frameHeight }}>
-          <div ref={containerRef} className="docx-preview-container" style={{ transform: `scale(${scale})` }} />
+          <div ref={containerRef} className="docx-preview-container" data-mark-changes={markChanges} style={{ transform: `scale(${scale})` }} />
         </div>
       </div>
     </section>

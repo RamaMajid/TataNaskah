@@ -40,15 +40,21 @@ describe("phase 3 progress and preview", () => {
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "40");
   });
 
-  it("shows an active spinner, processing illustration, and remaining-time estimate while processing", async () => {
-    const user = userEvent.setup();
+  it("shows a static processing illustration and remaining-time estimate while processing", () => {
     render(<JobProgressView job={job("processing_ai")} submitting={false} error={null} estimatedSeconds={20} />);
 
-    expect(screen.getByRole("progressbar", { name: "Pemrosesan sedang berlangsung" })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Progres pemrosesan" })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Estimasi sisa waktu: sekitar 20 detik");
-    expect(screen.getByRole("button", { name: "Jeda animasi" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Jeda animasi" }));
-    expect(screen.getByRole("button", { name: "Putar animasi" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Jeda animasi" })).not.toBeInTheDocument();
+    expect(document.querySelector(".loading-spinner")).not.toBeInTheDocument();
+  });
+
+  it("tells the user it is submitting before the first job exists", () => {
+    render(<JobProgressView job={null} submitting error={null} />);
+
+    expect(screen.getByRole("heading", { name: "Mengirim dokumen" })).toBeInTheDocument();
+    expect(screen.getByText("Menunggu konfirmasi dari server.")).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
 
   it("keeps the completed state static without a motion control", () => {
