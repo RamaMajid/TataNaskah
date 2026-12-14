@@ -236,6 +236,14 @@ p, li { text-wrap: pretty; }
 .processing-illustration[data-stage="queued"] .scan-line { opacity: 0.15; }
 .processing-illustration[data-stage="building_docx"] .scan-line { stroke: var(--color-secondary); }
 .processing-illustration[data-stage="inspecting_template"] .paper-margin { stroke: var(--color-primary); }
+@keyframes paper-align { 0%, 100% { transform: translate(4px, 3px) rotate(2.5deg); } 50% { transform: translate(1px, 0) rotate(0deg); } }
+@keyframes paper-lift { 0%, 100% { transform: translate(8px, 5px) rotate(5deg); } 50% { transform: translate(6px, 3px) rotate(3deg); } }
+@keyframes paper-scan { 0%, 100% { transform: translateY(0); opacity: 0.2; } 50% { transform: translateY(42px); opacity: 0.85; } }
+@media (prefers-reduced-motion: no-preference) {
+  .processing-illustration .paper-middle { animation: paper-align 3.2s ease-in-out infinite; }
+  .processing-illustration .paper-back { animation: paper-lift 3.2s ease-in-out infinite; }
+  .processing-illustration .scan-line { animation: paper-scan 3.2s ease-in-out infinite; }
+}
 
 @container progress (min-width: 640px) {
   .progress-layout { grid-template-columns: minmax(7rem, 9rem) minmax(0, 1fr); align-items: center; gap: 1.5rem; }
@@ -362,4 +370,7 @@ p, li { text-wrap: pretty; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+  .processing-illustration .paper-middle { transform: translate(1px, 0) rotate(0deg); }
+  .processing-illustration .paper-back { transform: translate(6px, 3px) rotate(3deg); }
+  .processing-illustration .scan-line { transform: translateY(21px); opacity: 0.55; }
 }
