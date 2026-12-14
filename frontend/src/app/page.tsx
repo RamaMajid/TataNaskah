@@ -11,7 +11,7 @@ import { Phase3Workspace } from "@/components/Phase3Workspace";
 import { TemplatePicker } from "@/components/TemplatePicker";
 import { useFormatJob } from "@/hooks/use-format-job";
 import { countWords, validateDraftFile, validateRawText } from "@/lib/validators";
-import type { DocumentType, Language, Mode, TemplateSource } from "@/types/api";
+import type { DocumentType, Language, Mode, TemplateSource, TemplateStyleOptions } from "@/types/api";
 
 const steps = [
   { number: 1, label: "Siapkan Sumber", title: "Siapkan sumber tulisan", description: "Tempel draf, unggah berkas, atau buka contoh naskah.", target: "sumber" },
@@ -28,6 +28,7 @@ export default function HomePage() {
   const [mode, setMode] = useState<Mode>("format_and_typo");
   const [documentType, setDocumentType] = useState<DocumentType>("umum");
   const [language, setLanguage] = useState<Language>("auto");
+  const [templateStyle, setTemplateStyle] = useState<TemplateStyleOptions>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [activeStep, setActiveStep] = useState(1);
   const formatJob = useFormatJob();
@@ -56,7 +57,9 @@ export default function HomePage() {
       setActiveStep(2);
       return;
     }
-    await formatJob.submit({ draftFile: draftFile ?? undefined, rawText: hasFile ? undefined : rawText, mode, templateSource, templateFile: templateFile ?? undefined, presetId: presetId || undefined, language, documentType });
+    const styleInputs = document.querySelectorAll<HTMLInputElement>(".style-controls input");
+    if (mode !== "typo_only" && Array.from(styleInputs).some((input) => !input.reportValidity())) return;
+    await formatJob.submit({ draftFile: draftFile ?? undefined, rawText: hasFile ? undefined : rawText, mode, templateSource, templateFile: templateFile ?? undefined, presetId: presetId || undefined, language, documentType, templateStyle: mode === "typo_only" ? undefined : templateStyle });
     setActiveStep(3);
     window.requestAnimationFrame(() => document.getElementById("hasil")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
@@ -126,7 +129,7 @@ export default function HomePage() {
 
               <div id="panel-step-2" role="tabpanel" aria-labelledby="step-tab-2" hidden={activeStep !== 2} className="step-panel">
                 <div className="panel-intro"><div><span className="folio-kicker">Tahap 02 · Kalibrasi Editorial</span><h3 className="panel-title">Pilih acuan format &amp; pagar suara penulis</h3></div><p className="panel-desc">Tentukan standar penulisan tanpa mengorbankan gaya khas Anda.</p></div>
-                <div className="format-grid"><section className="format-fieldset"><TemplatePicker source={templateSource} customFile={templateFile} presetId={presetId} onSourceChange={(source) => { setTemplateSource(source); if (source !== "custom_upload") setTemplateFile(null); }} onCustomFileChange={(file) => { setTemplateFile(file); }} onPresetChange={setPresetId} /></section><section className="format-fieldset"><ModeConfigBar mode={mode} documentType={documentType} language={language} onModeChange={setMode} onDocumentTypeChange={setDocumentType} onLanguageChange={setLanguage} /></section></div>
+                <div className="format-grid"><section className="format-fieldset"><TemplatePicker source={templateSource} customFile={templateFile} presetId={presetId} onSourceChange={(source) => { setTemplateSource(source); if (source !== "custom_upload") setTemplateFile(null); }} onCustomFileChange={(file) => { setTemplateFile(file); }} onPresetChange={setPresetId} /></section><section className="format-fieldset"><ModeConfigBar mode={mode} documentType={documentType} language={language} templateStyle={templateStyle} onModeChange={setMode} onDocumentTypeChange={setDocumentType} onLanguageChange={setLanguage} onTemplateStyleChange={setTemplateStyle} /></section></div>
                 <div className="panel-footer"><button type="button" className="btn btn-outline" onClick={() => goToStep(1)}>Kembali ke Sumber</button><button type="button" className="btn btn-primary" onClick={() => void submitJob()} disabled={formatJob.submitting}>{formatJob.submitting ? "Menyiapkan dokumen..." : "Periksa Setiap Perubahan"}</button></div>
               </div>
 

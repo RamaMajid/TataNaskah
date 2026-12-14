@@ -9,10 +9,13 @@ import type { DiffItem } from "@/types/api";
 const diff: DiffItem = { diff_id: "d-1", block_id: "b-4", language: "id", original: "mengunakan", corrected: "menggunakan", reason: "Ejaan baku KBBI" };
 
 describe("DiffAuditPanel", () => {
-  it("opens format audit when no typo changes exist", () => {
-    render(<DiffAuditPanel diffItems={[]} formattingSummary={["Font diseragamkan"]} />);
+  it("opens format audit when no typo changes exist", async () => {
+    const user = userEvent.setup();
+    render(<DiffAuditPanel diffItems={[]} formattingSummary={["Font diseragamkan"]} typoCheck="completed" />);
     expect(screen.getByRole("tab", { name: "Perubahan Format" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("Font diseragamkan")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: /Koreksi Typo/ }));
+    expect(screen.getByText("Tidak ada typo terdeteksi. Teks penulis tetap utuh.")).toBeInTheDocument();
   });
 
   it("renders typo changes and filters them by search", async () => {

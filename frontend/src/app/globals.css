@@ -185,6 +185,10 @@ p, li { text-wrap: pretty; }
 .config-card { border: 0; background: transparent; }
 .config-heading, .progress-heading, .preview-toolbar, .audit-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
 .config-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.3rem; }
+.style-controls { min-width: 0; margin: 1.5rem 0 0; border: 1px solid var(--color-border); background: var(--color-bg-cream); padding: 1rem; }
+.style-controls:disabled { opacity: 0.65; }
+.style-fields { margin-top: 0.75rem; }
+.field-help { margin: 0.35rem 0 0; color: var(--color-muted-ink); font-size: 0.72rem; line-height: 1.5; }
 
 .panel-footer, .submit-bar, .export-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-top: 1.5rem; border-top: 1px solid var(--color-border); padding-top: 1.1rem; }
 .footer-hint, .submit-copy { margin: 0; color: var(--color-muted-ink); font-size: 0.84rem; }
@@ -232,7 +236,9 @@ p, li { text-wrap: pretty; }
 .docx-preview-frame { position: relative; min-width: 100%; margin-inline: auto; }
 .docx-preview-container { width: max-content; margin-inline: auto; transform-origin: top left; }
 .docx-preview-container .docx-wrapper { padding: 1rem !important; background: transparent !important; align-items: flex-start !important; }
-.docx-preview-container .docx-wrapper > section.docx { margin-bottom: 1rem !important; box-shadow: 0 2px 12px rgba(35, 27, 27, 0.16) !important; }
+.docx-preview-container .docx-wrapper > section.docx { flex: 0 0 auto; margin-bottom: 1rem !important; box-shadow: 0 2px 12px rgba(35, 27, 27, 0.16) !important; }
+.docx-preview-container .docx-wrapper > section.docx > article { flex: 0 0 auto; min-height: 0; }
+.docx-preview-container .docx-wrapper > section.docx > article > * { break-inside: avoid; }
 .audit-tabs { margin: 1rem -1.25rem 0; }
 .audit-panel { padding-top: 1rem; }
 .diff-list, .format-list { display: grid; gap: 0.75rem; margin: 1rem 0 0; padding: 0; list-style: none; }

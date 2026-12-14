@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import re
 import uuid
 from pathlib import Path
@@ -40,6 +41,16 @@ def _invalid(message: str, fields: dict[str, str] | None = None) -> HTTPExceptio
     return HTTPException(status_code=400, detail={"code": message, "fields": fields or {}})
 
 
+def _style_numbers(*values: str | None) -> tuple[float | None, ...]:
+    try:
+        numbers = tuple(float(value) if value is not None else None for value in values)
+    except ValueError as exc:
+        raise _invalid("INVALID_STYLE_SETTINGS") from exc
+    if any(value is not None and not math.isfinite(value) for value in numbers):
+        raise _invalid("INVALID_STYLE_SETTINGS")
+    return numbers
+
+
 @router.post("/jobs", response_model=JobCreateResponse, status_code=status.HTTP_202_ACCEPTED)
 async def create_job(
     background_tasks: BackgroundTasks,
@@ -51,6 +62,13 @@ async def create_job(
     preset_id: Annotated[str | None, Form()] = None,
     language: Annotated[str, Form()] = "auto",
     document_type: Annotated[str, Form()] = "umum",
+    font_family: Annotated[str | None, Form()] = None,
+    font_size_pt: Annotated[str | None, Form()] = None,
+    line_spacing: Annotated[str | None, Form()] = None,
+    margin_top_cm: Annotated[str | None, Form()] = None,
+    margin_left_cm: Annotated[str | None, Form()] = None,
+    margin_bottom_cm: Annotated[str | None, Form()] = None,
+    margin_right_cm: Annotated[str | None, Form()] = None,
 ):
     if mode not in {"format_only", "typo_only", "format_and_typo"}:
         raise _invalid("INVALID_MODE")
@@ -60,6 +78,18 @@ async def create_job(
         raise _invalid("INVALID_LANGUAGE")
     if document_type not in {"skripsi", "jurnal", "umum"}:
         raise _invalid("INVALID_DOCUMENT_TYPE")
+    if font_family is not None and font_family not in {"Times New Roman", "Arial", "Calibri", "Aptos", "Garamond", "Georgia", "Cambria"}:
+        raise _invalid("INVALID_STYLE_SETTINGS")
+    font_size_pt, line_spacing, margin_top_cm, margin_left_cm, margin_bottom_cm, margin_right_cm = _style_numbers(
+        font_size_pt, line_spacing, margin_top_cm, margin_left_cm, margin_bottom_cm, margin_right_cm
+    )
+    if font_size_pt is not None and not 9 <= font_size_pt <= 18:
+        raise _invalid("INVALID_STYLE_SETTINGS")
+    if line_spacing is not None and not 1 <= line_spacing <= 2.5:
+        raise _invalid("INVALID_STYLE_SETTINGS")
+    margin_values = (margin_top_cm, margin_left_cm, margin_bottom_cm, margin_right_cm)
+    if any(value is not None and not 1 <= value <= 6 for value in margin_values):
+        raise _invalid("INVALID_STYLE_SETTINGS")
     if bool(draft_file) == bool(raw_text):
         raise _invalid("DRAFT_REQUIRED")
     if template_source == "custom_upload" and template_file is None:
@@ -77,7 +107,7 @@ async def create_job(
         elif preset_id:
             template_bytes = PRESETS[preset_id].read_bytes()
         record = await job_store.create(job_id, workspace, original_name, settings.workspace_ttl_minutes)
-        background_tasks.add_task(_run_job, record, draft_bytes, source_type, template_bytes, mode, template_source, language, document_type)
+        background_tasks.add_task(_run_job, record, draft_bytes, source_type, template_bytes, mode, template_source, language, document_type, font_family, font_size_pt, line_spacing, margin_values)
         return JobCreateResponse(job_id=job_id, status="queued", total_chunks=0, expires_at=record.expires_at)
     except (ValueError, ExtractionError) as exc:
         workspace_manager.remove(job_id)
@@ -104,7 +134,7 @@ async def _read_draft(draft_file: UploadFile | None, raw_text: str | None) -> tu
     raise ValueError("INVALID_FILE_TYPE")
 
 
-async def _run_job(record: JobRecord, draft_bytes: bytes, source_type: str, template_bytes: bytes | None, mode: str, template_source: str, language: str, document_type: str) -> None:
+async def _run_job(record: JobRecord, draft_bytes: bytes, source_type: str, template_bytes: bytes | None, mode: str, template_source: str, language: str, document_type: str, font_family: str | None, font_size_pt: float | None, line_spacing: float | None, margin_values: tuple[float | None, ...]) -> None:
     try:
         record.status = "extracting"
         record.current_step = "Mengekstrak dokumen"
@@ -117,6 +147,13 @@ async def _run_job(record: JobRecord, draft_bytes: bytes, source_type: str, temp
             style = inspector.inspect(template_bytes, "custom_upload" if template_source == "custom_upload" else "preset", validated=True)
         else:
             style = inspector.auto_infer(document)
+        if mode != "typo_only":
+            style = style.model_copy(update={
+                "normal_font": style.normal_font.model_copy(update={"family": font_family or style.normal_font.family, "size_pt": font_size_pt or style.normal_font.size_pt}),
+                "line_spacing": line_spacing if line_spacing is not None else style.line_spacing,
+                "margins": style.margins.model_copy(update={key: value for key, value in zip(("top_cm", "left_cm", "bottom_cm", "right_cm"), margin_values) if value is not None}),
+                "alignment": "justify",
+            })
         record.style = style
 
         record.status = "processing_ai"
@@ -130,13 +167,20 @@ async def _run_job(record: JobRecord, draft_bytes: bytes, source_type: str, temp
         record.completed_chunks = result.chunks_completed
         record.diff_items = result.diff_items
         record.notes.extend(result.notes)
+        checked_all_blocks = {item.block_id for item in result.decisions} == {block.block_id for block in document.blocks}
+        record.typo_check = "not_requested" if mode == "format_only" else "completed" if result.ai_used and checked_all_blocks else "incomplete"
         record.status = "building_docx"
         record.current_step = "Membangun DOCX"
         layout_bytes = draft_bytes if mode == "typo_only" and source_type == "docx" else template_bytes
         output_name = f"TataNaskah_{Path(record.original_name).stem}.docx"
         output_path = record.workspace / "output.docx"
         DocxBuilder().build(document, style, result.decisions, mode, output_path, layout_bytes, document_type)
-        record.formatting_summary = [f"Style sumber: {style.source}.", f"Memproses {len(document.blocks)} blok dokumen."]
+        record.formatting_summary = [f"Memproses {len(document.blocks)} blok dokumen."] if mode == "typo_only" else [
+            f"Font isi: {style.normal_font.family} {style.normal_font.size_pt:g} pt.",
+            f"Paragraf isi rata kiri-kanan dengan spasi {style.line_spacing:g}.",
+            f"Margin halaman: atas {style.margins.top_cm:g} cm, kanan {style.margins.right_cm:g} cm, bawah {style.margins.bottom_cm:g} cm, kiri {style.margins.left_cm:g} cm.",
+            f"Memproses {len(document.blocks)} blok dokumen.",
+        ]
         record.status = "completed"
         record.current_step = "Selesai"
         record.notes.append(f"output_name={output_name}")
@@ -168,7 +212,7 @@ async def get_job(job_id: str):
     if not record:
         raise HTTPException(status_code=404, detail="JOB_NOT_FOUND")
     progress = _job_progress(record)
-    return JobStatusResponse(job_id=record.job_id, status=record.status, progress_percent=progress, current_step=record.current_step, total_chunks=record.total_chunks, completed_chunks=record.completed_chunks, style_applied=record.style.model_dump() if record.style else None, formatting_summary=record.formatting_summary, diff_items=[item.model_dump() for item in record.diff_items], download_ready=record.status == "completed" and (record.workspace / "output.docx").exists(), error_code=record.error_code, notes=record.notes, expires_at=record.expires_at)
+    return JobStatusResponse(job_id=record.job_id, status=record.status, progress_percent=progress, current_step=record.current_step, total_chunks=record.total_chunks, completed_chunks=record.completed_chunks, style_applied=record.style.model_dump() if record.style else None, typo_check=record.typo_check, formatting_summary=record.formatting_summary, diff_items=[item.model_dump() for item in record.diff_items], download_ready=record.status == "completed" and (record.workspace / "output.docx").exists(), error_code=record.error_code, notes=record.notes, expires_at=record.expires_at)
 
 
 @router.get("/jobs/{job_id}/download")

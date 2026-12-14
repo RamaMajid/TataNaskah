@@ -9,6 +9,7 @@ Mode = Literal["format_only", "typo_only", "format_and_typo"]
 TemplateSource = Literal["custom_upload", "preset", "auto_infer"]
 Language = Literal["auto", "id", "en", "mixed"]
 DocumentType = Literal["skripsi", "jurnal", "umum"]
+TypoCheckStatus = Literal["completed", "not_requested", "incomplete"]
 
 
 class JobCreateResponse(BaseModel):
@@ -26,6 +27,7 @@ class JobStatusResponse(BaseModel):
     total_chunks: int
     completed_chunks: int
     style_applied: dict[str, object] | None = None
+    typo_check: TypoCheckStatus | None = None
     formatting_summary: list[str] = Field(default_factory=list)
     diff_items: list[dict[str, object]] = Field(default_factory=list)
     download_ready: bool = False

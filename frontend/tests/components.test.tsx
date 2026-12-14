@@ -5,9 +5,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import { DraftInputPanel } from "@/components/DraftInputPanel";
 import { ModeConfigBar } from "@/components/ModeConfigBar";
-import type { DocumentType, Language, Mode } from "@/types/api";
+import type { DocumentType, Language, Mode, TemplateStyleOptions } from "@/types/api";
 
-const modeProps = { mode: "format_and_typo" as Mode, documentType: "umum" as DocumentType, language: "auto" as Language, onModeChange: vi.fn(), onDocumentTypeChange: vi.fn(), onLanguageChange: vi.fn() };
+const modeProps = { mode: "format_and_typo" as Mode, documentType: "umum" as DocumentType, language: "auto" as Language, templateStyle: {} as TemplateStyleOptions, onModeChange: vi.fn(), onDocumentTypeChange: vi.fn(), onLanguageChange: vi.fn(), onTemplateStyleChange: vi.fn() };
 
 describe("phase 2 input controls", () => {
   it("switches draft tabs and shows live text counts", async () => {
@@ -32,6 +32,21 @@ describe("phase 2 input controls", () => {
     expect(onModeChange).toHaveBeenCalledWith("typo_only");
     expect(screen.getByLabelText("Jenis dokumen")).toBeInTheDocument();
     expect(screen.getByLabelText("Bahasa pemeriksaan")).toBeInTheDocument();
+  });
+
+  it("shows bounded style controls and disables them for typo-only mode", async () => {
+    const user = userEvent.setup();
+    const onTemplateStyleChange = vi.fn();
+    const { rerender } = render(<ModeConfigBar {...modeProps} onTemplateStyleChange={onTemplateStyleChange} />);
+    const font = screen.getByLabelText("Jenis font");
+    expect(font).toHaveValue("");
+    expect(screen.getByLabelText("Ukuran font (pt)")).toHaveAttribute("min", "9");
+    expect(screen.getByLabelText("Ukuran font (pt)")).toHaveAttribute("max", "18");
+    await user.selectOptions(font, "Aptos");
+    expect(onTemplateStyleChange).toHaveBeenCalledWith({ fontFamily: "Aptos" });
+    rerender(<ModeConfigBar {...modeProps} mode="typo_only" />);
+    expect(screen.getByLabelText("Jenis font")).toBeDisabled();
+    expect(screen.getByText("Kontrol format tidak tersedia pada mode Perbaiki Typo Saja.")).toBeInTheDocument();
   });
 
   it.each(["Enter", " "]) ("opens draft file picker with %s", async (key) => {

@@ -71,7 +71,7 @@ export function Phase3Workspace({ sourceText, job, submitting, loadingBlob, blob
         </div>
         <div className="result-grid">
           <div id="result-panel-preview" role="tabpanel" aria-labelledby="result-tab-preview" className={`result-panel${activePane === "preview" ? "" : " is-mobile-hidden"}`}><DocxPreviewPane blob={blob} loading={loadingBlob} /><p className="review-note">{reviewMode === "marked" ? "Perubahan ditandai di panel audit. Terima atau tolak setiap catatan." : "Pratinjau bersih menampilkan hasil dokumen tanpa penanda audit."}</p></div>
-          <div id="result-panel-audit" role="tabpanel" aria-labelledby="result-tab-audit" className={`result-panel${activePane === "audit" ? "" : " is-mobile-hidden"}`}><DiffAuditPanel diffItems={job.diff_items} formattingSummary={job.formatting_summary} /></div>
+          <div id="result-panel-audit" role="tabpanel" aria-labelledby="result-tab-audit" className={`result-panel${activePane === "audit" ? "" : " is-mobile-hidden"}`}><DiffAuditPanel diffItems={job.diff_items} formattingSummary={job.formatting_summary} typoCheck={job.typo_check} /></div>
         </div>
       </>}
     </div>

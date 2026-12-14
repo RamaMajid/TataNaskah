@@ -16,6 +16,7 @@ const completedJob: JobStatusResponse = {
   total_chunks: 1,
   completed_chunks: 1,
   style_applied: null,
+  typo_check: "completed",
   formatting_summary: ["Font diseragamkan"],
   diff_items: [],
   download_ready: true,

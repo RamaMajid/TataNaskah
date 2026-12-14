@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from app.schemas.ai import DiffItem
-from app.schemas.job import JobStatus
+from app.schemas.job import JobStatus, TypoCheckStatus
 from app.schemas.style import StyleSpec
 
 
@@ -21,6 +21,7 @@ class JobRecord:
     completed_chunks: int = 0
     current_step: str = "Menunggu antrean"
     style: StyleSpec | None = None
+    typo_check: TypoCheckStatus | None = None
     formatting_summary: list[str] = field(default_factory=list)
     diff_items: list[DiffItem] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)

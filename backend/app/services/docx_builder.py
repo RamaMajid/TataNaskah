@@ -5,6 +5,7 @@ from pathlib import Path
 
 from docx import Document
 from docx.enum.section import WD_SECTION_START
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt
@@ -34,6 +35,7 @@ class DocxBuilder:
             self._apply_page_style(target, style)
             self._clear_body(target)
             self._append_blocks(target, document, decisions, style)
+            self._apply_report_pagination(target)
             if document_type == "skripsi":
                 self._apply_thesis_section_breaks(target)
         output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -41,14 +43,11 @@ class DocxBuilder:
 
     def _replace_template_content(self, target: Document, document: DocumentIR, decisions: list[BlockDecision]) -> None:
         corrected = {item.block_id: item.corrected_text for item in decisions if item.corrected_text}
-        source = iter(document.blocks)
-        for paragraph in target.paragraphs:
-            try:
-                block = next(source)
-            except StopIteration:
-                break
+        paragraph_blocks = [block for block in document.blocks if block.block_type == "paragraph"]
+        for paragraph, block in zip((item for item in target.paragraphs if item.text.strip() or item.runs), paragraph_blocks):
             if block.block_id in corrected:
                 self._replace_paragraph_text(paragraph, corrected[block.block_id])
+
 
     def _append_blocks(self, target: Document, document: DocumentIR, decisions: list[BlockDecision], style: StyleSpec) -> None:
         decisions_by_id = {decision.block_id: decision for decision in decisions}
@@ -63,29 +62,55 @@ class DocxBuilder:
             role = decisions_by_id.get(block.block_id).semantic_role if block.block_id in decisions_by_id else None
             role = role or block.semantic_role
             paragraph = target.add_paragraph(style=self._style_for_role(role))
-            self._append_runs(paragraph, block, corrected.get(block.block_id, block.text), style)
+            self._append_runs(paragraph, block, corrected.get(block.block_id, block.text), style, role)
 
-    def _append_runs(self, paragraph, block, text: str, style: StyleSpec) -> None:
+    def _append_runs(self, paragraph, block, text: str, style: StyleSpec, role: str | None) -> None:
+        heading = self._heading_for_role(style, role)
+        font = heading.font if heading else style.normal_font
         if block.runs and text == block.text:
             for run in block.runs:
                 output = paragraph.add_run(run.text)
-                output.bold = run.bold
-                output.italic = run.italic
+                output.bold = (heading.font.bold if heading else False) or run.bold
+                output.italic = (heading.font.italic if heading else False) or run.italic
                 output.underline = run.underline
                 output.font.superscript = run.superscript
                 output.font.subscript = run.subscript
-                output.font.name = run.font_family or style.normal_font.family
-                output.font.size = Pt(run.font_size_pt or style.normal_font.size_pt)
+                output.font.name = font.family
+                output.font.size = Pt(font.size_pt)
         else:
             output = paragraph.add_run(text)
-            output.font.name = style.normal_font.family
-            output.font.size = Pt(style.normal_font.size_pt)
+            output.font.name = font.family
+            output.font.size = Pt(font.size_pt)
+            if heading:
+                output.bold = heading.font.bold
+                output.italic = heading.font.italic
             if block.runs:
-                output.bold = any(run.bold for run in block.runs)
-                output.italic = any(run.italic for run in block.runs)
+                output.bold = (heading.font.bold if heading else False) or any(run.bold for run in block.runs)
+                output.italic = (heading.font.italic if heading else False) or any(run.italic for run in block.runs)
                 output.underline = any(run.underline for run in block.runs)
-        paragraph.paragraph_format.line_spacing = style.line_spacing
-        paragraph.paragraph_format.first_line_indent = Cm(style.first_line_indent_cm)
+        if heading:
+            paragraph.alignment = self._alignment_for_name(heading.alignment)
+            if heading.space_before_pt is not None:
+                paragraph.paragraph_format.space_before = Pt(heading.space_before_pt)
+            if heading.space_after_pt is not None:
+                paragraph.paragraph_format.space_after = Pt(heading.space_after_pt)
+        else:
+            paragraph.paragraph_format.line_spacing = style.line_spacing
+            if role == "body_paragraph":
+                paragraph.paragraph_format.first_line_indent = Cm(style.first_line_indent_cm)
+                paragraph.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    @staticmethod
+    def _heading_for_role(style: StyleSpec, role: str | None):
+        level = {"chapter_heading": 1, "sub_heading_1": 2, "sub_heading_2": 3}.get(role)
+        return next((heading for heading in style.headings if heading.level == level), None) if level else None
+
+    @staticmethod
+    def _alignment_for_name(name: str):
+        return {
+            "center": WD_ALIGN_PARAGRAPH.CENTER,
+            "right": WD_ALIGN_PARAGRAPH.RIGHT,
+            "justify": WD_ALIGN_PARAGRAPH.JUSTIFY,
+        }.get(name, WD_ALIGN_PARAGRAPH.LEFT)
 
     @staticmethod
     def _style_for_role(role: str | None) -> str:
@@ -136,20 +161,35 @@ class DocxBuilder:
             word_style.font.bold = heading.font.bold
             word_style.font.italic = heading.font.italic
 
+    @staticmethod
+    def _apply_report_pagination(document: Document) -> None:
+        for index, paragraph in enumerate(document.paragraphs):
+            if paragraph.style and paragraph.style.name.startswith("Heading"):
+                paragraph.paragraph_format.keep_with_next = True
+                if paragraph.style.name == "Heading 1" and index > 0 and paragraph.text.strip().upper().startswith("BAB "):
+                    paragraph.paragraph_format.page_break_before = True
+
     def _apply_thesis_section_breaks(self, document: Document) -> None:
         chapter_index = next((i for i, paragraph in enumerate(document.paragraphs) if paragraph.text.strip().upper().startswith("BAB I")), None)
         if chapter_index is None or chapter_index == 0:
             return
         paragraph = document.paragraphs[chapter_index]
-        paragraph._p.get_or_add_pPr().append(OxmlElement("w:pageBreakBefore"))
+        paragraph.paragraph_format.page_break_before = False
         first_section = document.sections[0]
-        first_section.start_type = WD_SECTION_START.NEW_PAGE
         self._set_page_number_format(first_section, "lowerRoman", 1)
         section = document.add_section(WD_SECTION_START.NEW_PAGE)
-        section.start_type = WD_SECTION_START.NEW_PAGE
+        cloned_paragraph = next(
+            candidate for candidate in document._element.body.p_lst
+            if candidate is not paragraph._p and candidate.pPr is not None and candidate.pPr.sectPr is not None
+        )
+        cloned_sect_pr = cloned_paragraph.pPr.sectPr
+        cloned_paragraph.pPr.remove(cloned_sect_pr)
         section.header.is_linked_to_previous = False
         section.footer.is_linked_to_previous = False
         self._set_page_number_format(section, "decimal", 1)
+        cloned_paragraph.getparent().remove(cloned_paragraph)
+        paragraph_before_chapter = document.paragraphs[chapter_index - 1]._p
+        paragraph_before_chapter.get_or_add_pPr().append(cloned_sect_pr)
 
     @staticmethod
     def _set_page_number_format(section, format_code: str, start: int) -> None:

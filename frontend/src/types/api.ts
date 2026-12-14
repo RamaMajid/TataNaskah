@@ -13,6 +13,19 @@ export type TemplateSource = "custom_upload" | "preset" | "auto_infer";
 export type Language = "auto" | "id" | "en" | "mixed";
 export type DocumentType = "skripsi" | "jurnal" | "umum";
 export type DiffLanguage = "id" | "en" | "mixed" | "unknown";
+export type TypoCheckStatus = "completed" | "not_requested" | "incomplete";
+export const TEMPLATE_FONT_FAMILIES = ["Times New Roman", "Arial", "Calibri", "Aptos", "Garamond", "Georgia", "Cambria"] as const;
+export type TemplateFontFamily = (typeof TEMPLATE_FONT_FAMILIES)[number];
+
+export interface TemplateStyleOptions {
+  fontFamily?: TemplateFontFamily;
+  fontSizePt?: number;
+  lineSpacing?: number;
+  marginTopCm?: number;
+  marginRightCm?: number;
+  marginBottomCm?: number;
+  marginLeftCm?: number;
+}
 
 export interface MarginSpec {
   top_cm: number;
@@ -81,6 +94,7 @@ export interface JobStatusResponse {
   total_chunks: number;
   completed_chunks: number;
   style_applied: StyleSpec | null;
+  typo_check?: TypoCheckStatus | null;
   formatting_summary: string[];
   diff_items: DiffItem[];
   download_ready: boolean;
@@ -113,4 +127,5 @@ export interface CreateJobInput {
   presetId?: string;
   language: Language;
   documentType: DocumentType;
+  templateStyle?: TemplateStyleOptions;
 }

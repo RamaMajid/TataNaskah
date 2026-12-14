@@ -68,6 +68,20 @@ export function createJob(input: CreateJobInput): Promise<JobCreateResponse> {
   body.append("template_source", input.templateSource);
   body.append("language", input.language);
   body.append("document_type", input.documentType);
+  if (input.mode !== "typo_only" && input.templateStyle) {
+    const fields = {
+      font_family: input.templateStyle.fontFamily,
+      font_size_pt: input.templateStyle.fontSizePt,
+      line_spacing: input.templateStyle.lineSpacing,
+      margin_top_cm: input.templateStyle.marginTopCm,
+      margin_right_cm: input.templateStyle.marginRightCm,
+      margin_bottom_cm: input.templateStyle.marginBottomCm,
+      margin_left_cm: input.templateStyle.marginLeftCm,
+    };
+    Object.entries(fields).forEach(([key, value]) => {
+      if (value !== undefined) body.append(key, String(value));
+    });
+  }
   return request<JobCreateResponse>("/jobs", { method: "POST", body });
 }
 

@@ -2,16 +2,31 @@
 
 import React from "react";
 
-import type { DocumentType, Language, Mode } from "@/types/api";
+import { TEMPLATE_FONT_FAMILIES, type DocumentType, type Language, type Mode, type TemplateStyleOptions } from "@/types/api";
 
 interface ModeConfigBarProps {
   mode: Mode;
   documentType: DocumentType;
   language: Language;
+  templateStyle: TemplateStyleOptions;
   onModeChange: (mode: Mode) => void;
   onDocumentTypeChange: (documentType: DocumentType) => void;
   onLanguageChange: (language: Language) => void;
+  onTemplateStyleChange: (style: TemplateStyleOptions) => void;
 }
+
+const numberFields = [
+  { key: "fontSizePt", name: "font_size_pt", label: "Ukuran font (pt)", min: 9, max: 18 },
+  { key: "lineSpacing", name: "line_spacing", label: "Spasi baris", min: 1, max: 2.5 },
+  { key: "marginTopCm", name: "margin_top_cm", label: "Margin atas (cm)", min: 1, max: 6 },
+  { key: "marginRightCm", name: "margin_right_cm", label: "Margin kanan (cm)", min: 1, max: 6 },
+  { key: "marginBottomCm", name: "margin_bottom_cm", label: "Margin bawah (cm)", min: 1, max: 6 },
+  { key: "marginLeftCm", name: "margin_left_cm", label: "Margin kiri (cm)", min: 1, max: 6 },
+] as const;
+
+type NumberStyleKey = (typeof numberFields)[number]["key"];
+
+const toNumber = (value: string): number | undefined => value === "" ? undefined : Number(value);
 
 const modes: Array<{ value: Mode; label: string; note: string }> = [
   { value: "format_and_typo", label: "Format + Typo", note: "Rekomendasi" },
@@ -19,7 +34,10 @@ const modes: Array<{ value: Mode; label: string; note: string }> = [
   { value: "typo_only", label: "Perbaiki Typo Saja", note: "Layout draf dipertahankan" },
 ];
 
-export function ModeConfigBar({ mode, documentType, language, onModeChange, onDocumentTypeChange, onLanguageChange }: ModeConfigBarProps) {
+export function ModeConfigBar({ mode, documentType, language, templateStyle, onModeChange, onDocumentTypeChange, onLanguageChange, onTemplateStyleChange }: ModeConfigBarProps) {
+  const controlsDisabled = mode === "typo_only";
+  const updateNumber = (key: NumberStyleKey, value: string) => onTemplateStyleChange({ ...templateStyle, [key]: toNumber(value) });
+
   return (
     <section className="config-card" aria-labelledby="config-title">
       <div className="config-heading">
@@ -61,6 +79,25 @@ export function ModeConfigBar({ mode, documentType, language, onModeChange, onDo
           </select>
         </div>
       </div>
+
+      <fieldset className="style-controls" disabled={controlsDisabled} aria-describedby="style-controls-note">
+        <legend className="field-label">Detail gaya dokumen</legend>
+        <p id="style-controls-note" className="field-help">Kosongkan nilai untuk mempertahankan gaya sumber. Batas font 9-18 pt, spasi 1-2,5, margin 1-6 cm.</p>
+        <div className="config-fields style-fields">
+          <div>
+            <label htmlFor="font-family" className="field-label">Jenis font</label>
+            <select id="font-family" name="font_family" value={templateStyle.fontFamily ?? ""} onChange={(event) => onTemplateStyleChange({ ...templateStyle, fontFamily: event.target.value ? event.target.value as TemplateStyleOptions["fontFamily"] : undefined })} className="field-select">
+              <option value="">Pertahankan dari sumber</option>
+              {TEMPLATE_FONT_FAMILIES.map((font) => <option key={font} value={font}>{font}</option>)}
+            </select>
+          </div>
+          {numberFields.map((field) => <div key={field.key}>
+            <label htmlFor={field.key} className="field-label">{field.label}</label>
+            <input id={field.key} name={field.name} type="number" inputMode="decimal" min={field.min} max={field.max} step="any" value={templateStyle[field.key] ?? ""} onChange={(event) => updateNumber(field.key, event.target.value)} className="field-select" placeholder="Pertahankan" />
+          </div>)}
+        </div>
+        {controlsDisabled && <p className="field-help">Kontrol format tidak tersedia pada mode Perbaiki Typo Saja.</p>}
+      </fieldset>
     </section>
   );
 }
