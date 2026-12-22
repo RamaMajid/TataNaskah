@@ -27,6 +27,7 @@ npm-debug.log*
 **/tmp/
 .tatanaskah/
 *.docx
+!backend/app/templates/presets/*.docx
 *.pdf
 
 # Local agent guides and internal notes
