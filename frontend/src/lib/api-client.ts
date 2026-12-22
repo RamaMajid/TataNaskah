@@ -3,6 +3,7 @@ import type {
   CreateJobInput,
   HealthResponse,
   JobCreateResponse,
+  JobDecisionAction,
   JobStatusResponse,
   PresetSummary,
   StyleSpec,
@@ -89,8 +90,20 @@ export function getJob(jobId: string): Promise<JobStatusResponse> {
   return request<JobStatusResponse>(`/jobs/${encodeURIComponent(jobId)}`);
 }
 
-export function downloadJob(jobId: string): Promise<Blob> {
-  return fetch(`${apiBaseUrl()}/jobs/${encodeURIComponent(jobId)}/download`).then(async (response) => {
+export function applyJobDecisions(
+  jobId: string,
+  decisions: Record<string, JobDecisionAction>,
+): Promise<JobStatusResponse> {
+  return request<JobStatusResponse>(`/jobs/${encodeURIComponent(jobId)}/decisions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ decisions }),
+  });
+}
+
+export function downloadJob(jobId: string, options?: { consume?: boolean }): Promise<Blob> {
+  const query = options?.consume === false ? "?consume=false" : "";
+  return fetch(`${apiBaseUrl()}/jobs/${encodeURIComponent(jobId)}/download${query}`).then(async (response) => {
     if (!response.ok) {
       let body: ApiErrorBody | undefined;
       try {

@@ -38,6 +38,14 @@ export default function HomePage() {
     window.requestAnimationFrame(() => document.getElementById("ruang-kerja")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
 
+  const resetWorkspace = () => {
+    formatJob.reset();
+    setDraftFile(null);
+    setRawText("");
+    setSubmitError(null);
+    goToStep(1);
+  };
+
   const submitJob = async () => {
     setSubmitError(null);
     const hasFile = Boolean(draftFile);
@@ -133,7 +141,7 @@ export default function HomePage() {
                 <div className="panel-footer"><button type="button" className="btn btn-outline" onClick={() => goToStep(1)}>Kembali ke Sumber</button><button type="button" className="btn btn-primary" onClick={() => void submitJob()} disabled={formatJob.submitting}>{formatJob.submitting ? "Menyiapkan dokumen..." : "Periksa Setiap Perubahan"}</button></div>
               </div>
 
-              <div id="panel-step-3" role="tabpanel" aria-labelledby="step-tab-3" hidden={activeStep !== 3} className="step-panel"><Phase3Workspace sourceText={rawText} job={formatJob.job} submitting={formatJob.submitting} loadingBlob={formatJob.loadingBlob} blob={formatJob.blob} error={formatJob.error} estimatedSeconds={formatJob.estimatedSeconds} onLoadBlob={formatJob.loadBlob} onDelete={formatJob.removeSession} /></div>
+              <div id="panel-step-3" role="tabpanel" aria-labelledby="step-tab-3" hidden={activeStep !== 3} className="step-panel"><Phase3Workspace sourceText={rawText} job={formatJob.job} submitting={formatJob.submitting} loadingBlob={formatJob.loadingBlob} applyingDecisions={formatJob.applyingDecisions} blob={formatJob.blob} error={formatJob.error} estimatedSeconds={formatJob.estimatedSeconds} onLoadBlob={formatJob.loadBlob} onDecisionChange={formatJob.updateDecision} onDelete={formatJob.removeSession} onReset={resetWorkspace} /></div>
             </div>
             {submitError && <p className="inline-error workspace-error" role="alert">{submitError}</p>}
           </div>

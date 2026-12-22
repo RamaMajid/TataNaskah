@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, createJob, getHealth } from "@/lib/api-client";
+import { ApiError, applyJobDecisions, createJob, downloadJob, getHealth } from "@/lib/api-client";
 
 describe("typed API client", () => {
   beforeEach(() => {
@@ -30,5 +30,26 @@ describe("typed API client", () => {
   it("preserves the backend error contract", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: { code: "INVALID_FILE_TYPE", message: "Format file tidak didukung.", fields: { draft_file: "Hanya menerima .docx atau .pdf" }, request_id: "req_123" } }), { status: 400 })));
     await expect(getHealth()).rejects.toMatchObject({ status: 400, code: "INVALID_FILE_TYPE", requestId: "req_123" });
+  });
+
+  it("posts review decisions and supports non-consuming preview downloads", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ job_id: "job-1", status: "completed", rejected_diff_ids: ["d-1"] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(new Blob(["docx"]), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await applyJobDecisions("job-1", { "d-1": "rejected" });
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      "http://backend.test/api/jobs/job-1/decisions",
+      expect.objectContaining({
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decisions: { "d-1": "rejected" } }),
+      }),
+    );
+
+    await downloadJob("job-1", { consume: false });
+    expect(fetchMock).toHaveBeenNthCalledWith(2, "http://backend.test/api/jobs/job-1/download?consume=false");
   });
 });

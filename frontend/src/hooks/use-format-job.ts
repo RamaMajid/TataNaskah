@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { ApiError, createJob, deleteJob, downloadJob, getJob } from "@/lib/api-client";
-import type { CreateJobInput, JobCreateResponse, JobStatusResponse } from "@/types/api";
+import { ApiError, applyJobDecisions, createJob, deleteJob, downloadJob, getJob } from "@/lib/api-client";
+import type { CreateJobInput, JobCreateResponse, JobDecisionAction, JobStatusResponse } from "@/types/api";
 
 const POLL_INTERVAL_MS = 1200;
 const TERMINAL_STATUSES = new Set(["completed", "failed", "expired"]);
@@ -14,6 +14,7 @@ export function useFormatJob() {
   const [blob, setBlob] = useState<Blob | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [loadingBlob, setLoadingBlob] = useState(false);
+  const [applyingDecisions, setApplyingDecisions] = useState(false);
   const [estimatedSeconds, setEstimatedSeconds] = useState<number | null>(null);
   const [error, setError] = useState<ApiError | Error | null>(null);
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -26,6 +27,20 @@ export function useFormatJob() {
       pollRef.current = null;
     }
   }, []);
+
+  const reset = useCallback(() => {
+    clearPoll();
+    setJob(null);
+    setJobId(null);
+    setBlob(null);
+    setSubmitting(false);
+    setLoadingBlob(false);
+    setApplyingDecisions(false);
+    setEstimatedSeconds(null);
+    setError(null);
+    startedAtRef.current = null;
+    blobRef.current = null;
+  }, [clearPoll]);
 
   const poll = useCallback(async (id: string) => {
     try {
@@ -68,13 +83,13 @@ export function useFormatJob() {
     }
   }, [clearPoll, poll]);
 
-  const loadBlob = useCallback(async () => {
+  const loadBlob = useCallback(async (force = false) => {
     if (!jobId) return null;
-    if (blobRef.current) return blobRef.current;
+    if (!force && blobRef.current) return blobRef.current;
     setLoadingBlob(true);
     setError(null);
     try {
-      const nextBlob = await downloadJob(jobId);
+      const nextBlob = await downloadJob(jobId, { consume: false });
       blobRef.current = nextBlob;
       setBlob(nextBlob);
       return nextBlob;
@@ -87,35 +102,39 @@ export function useFormatJob() {
     }
   }, [jobId]);
 
+  const updateDecision = useCallback(async (diffId: string, decision: JobDecisionAction) => {
+    if (!jobId) return false;
+    setApplyingDecisions(true);
+    setError(null);
+    try {
+      const updated = await applyJobDecisions(jobId, { [diffId]: decision });
+      setJob(updated);
+      blobRef.current = null;
+      await loadBlob(true);
+      return true;
+    } catch (caught) {
+      setError(caught instanceof Error ? caught : new Error("Keputusan revisi belum dapat diterapkan."));
+      return false;
+    } finally {
+      setApplyingDecisions(false);
+    }
+  }, [jobId, loadBlob]);
+
   const removeSession = useCallback(async () => {
     if (!jobId) return true;
     try {
       await deleteJob(jobId);
-      clearPoll();
-      setJob(null);
-      setJobId(null);
-      setBlob(null);
-      setEstimatedSeconds(null);
-      startedAtRef.current = null;
-      blobRef.current = null;
-      setError(null);
+      reset();
       return true;
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 404) {
-        clearPoll();
-        setJob(null);
-        setJobId(null);
-        setBlob(null);
-        setEstimatedSeconds(null);
-        startedAtRef.current = null;
-        blobRef.current = null;
-        setError(null);
+        reset();
         return true;
       }
       setError(caught instanceof Error ? caught : new Error("Sesi tidak dapat dihapus."));
       return false;
     }
-  }, [clearPoll, jobId]);
+  }, [jobId, reset]);
 
   useEffect(() => {
     if (job?.status === "completed" && jobId && !blobRef.current) void loadBlob();
@@ -123,5 +142,19 @@ export function useFormatJob() {
 
   useEffect(() => () => clearPoll(), [clearPoll]);
 
-  return { job, jobId, blob, submitting, loadingBlob, estimatedSeconds, error, submit, loadBlob, removeSession };
+  return {
+    job,
+    jobId,
+    blob,
+    submitting,
+    loadingBlob,
+    applyingDecisions,
+    estimatedSeconds,
+    error,
+    submit,
+    loadBlob,
+    updateDecision,
+    removeSession,
+    reset,
+  };
 }

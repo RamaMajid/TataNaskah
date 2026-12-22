@@ -199,6 +199,8 @@ p, li { text-wrap: pretty; }
 .result-header { display: flex; align-items: end; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--color-ink); padding-bottom: 0.85rem; }
 .result-header h2 { margin: 0; color: var(--color-ink); font-family: var(--font-editorial); font-size: 2.2rem; font-weight: 500; letter-spacing: -0.04em; }
 .result-header p:last-child { margin: 0; color: var(--color-muted-ink); font-size: 0.76rem; }
+.result-header-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; justify-content: flex-end; }
+.result-header-meta p { margin: 0; color: var(--color-muted-ink); font-size: 0.76rem; }
 .result-actions { display: flex; align-items: stretch; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; }
 .export-actions, .review-controls, .zoom-group, .diff-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
 .review-controls { border-block: 1px solid var(--color-border); padding: 0.8rem 0; }
@@ -289,6 +291,16 @@ p, li { text-wrap: pretty; }
     animation-play-state: running;
   }
 }
+
+[data-mark-changes="true"] .docx-change-mark[data-focused="true"] {
+  background: var(--color-soft-burgundy);
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.audit-summary { margin: 0; color: var(--color-primary); font-size: 0.76rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.diff-item.is-focused { border-color: var(--color-primary); box-shadow: inset 3px 0 0 var(--color-primary); }
+.diff-item.is-rejected { opacity: 0.78; background: var(--color-bg-cream); }
 
 .progress-status { min-width: 0; }
 .time-estimate { margin: 0.45rem 0 0; color: var(--color-primary); font-size: 0.78rem; }

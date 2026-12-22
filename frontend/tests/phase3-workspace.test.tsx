@@ -47,4 +47,55 @@ describe("Phase3Workspace", () => {
     expect(onLoadBlob).toHaveBeenCalledTimes(1);
     expect(URL.createObjectURL).toHaveBeenCalledWith(expect.any(Blob));
   });
+
+  it("uses dynamic filename, corrected export_text, decision callbacks, preview focus, and reset", async () => {
+    const user = userEvent.setup();
+    const onDecisionChange = vi.fn().mockResolvedValue(true);
+    const onReset = vi.fn();
+    const createdBlobs: Blob[] = [];
+    URL.createObjectURL = vi.fn((blob: Blob) => {
+      createdBlobs.push(blob);
+      return "blob:export";
+    });
+    const jobWithDiff: JobStatusResponse = {
+      ...completedJob,
+      output_filename: "TataNaskah_skripsi_bab1.docx",
+      export_text: "Teks hasil koreksi final.",
+      diff_items: [{ diff_id: "d-1", block_id: "b-1", language: "id", original: "Teks hasil korreksi final.", corrected: "Teks hasil koreksi final.", reason: "Ejaan baku" }],
+      rejected_diff_ids: [],
+    };
+
+    render(
+      <Phase3Workspace
+        sourceText=""
+        job={jobWithDiff}
+        submitting={false}
+        loadingBlob={false}
+        blob={null}
+        error={null}
+        onLoadBlob={vi.fn().mockResolvedValue(new Blob(["docx"]))}
+        onDecisionChange={onDecisionChange}
+        onDelete={vi.fn().mockResolvedValue(true)}
+        onReset={onReset}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Ekspor .txt" }));
+    const exportedText = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(createdBlobs[0]);
+    });
+    expect(exportedText).toBe("Teks hasil koreksi final.");
+
+    await user.click(screen.getByRole("button", { name: "Tolak" }));
+    expect(onDecisionChange).toHaveBeenCalledWith("d-1", "rejected");
+
+    await user.click(screen.getByRole("button", { name: "Lihat di pratinjau" }));
+    expect(screen.getByRole("button", { name: "Tandai Perubahan" })).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(screen.getByRole("button", { name: "Proses Dokumen Baru" }));
+    expect(onReset).toHaveBeenCalledTimes(1);
+  });
 });

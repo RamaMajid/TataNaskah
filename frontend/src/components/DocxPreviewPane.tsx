@@ -8,10 +8,13 @@ interface DocxPreviewPaneProps {
   blob: Blob | null;
   loading: boolean;
   diffItems?: DiffItem[];
+  rejectedDiffIds?: string[];
+  focusedDiffId?: string | null;
   markChanges?: boolean;
 }
 
 const noDiffItems: DiffItem[] = [];
+const noRejectedIds: string[] = [];
 const zooms = [0.5, 0.75, 1, 1.25] as const;
 type Zoom = (typeof zooms)[number];
 
@@ -217,7 +220,7 @@ function changedTokenRanges(original: string, corrected: string): Array<{ start:
   return ranges;
 }
 
-function markRange(root: HTMLElement, start: number, end: number, delayMs: number): void {
+function markRange(root: HTMLElement, start: number, end: number, delayMs: number, diffId: string): void {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const parts: Array<{ node: Text; start: number; end: number }> = [];
   let position = 0;
@@ -235,18 +238,21 @@ function markRange(root: HTMLElement, start: number, end: number, delayMs: numbe
     range.setEnd(part.node, part.end);
     const mark = document.createElement("mark");
     mark.className = "docx-change-mark";
+    mark.dataset.diffId = diffId;
     mark.style.setProperty("--mark-gravity-delay", `${delayMs}ms`);
     range.surroundContents(mark);
     if (/\s/u.test(mark.textContent ?? "")) mark.dataset.gravityMultiword = "true";
   }
 }
 
-function markPreviewChanges(container: HTMLElement, diffItems: DiffItem[]): number {
+function markPreviewChanges(container: HTMLElement, diffItems: DiffItem[], rejectedDiffIds: string[]): number {
+  const rejected = new Set(rejectedDiffIds);
   const paragraphs = Array.from(container.querySelectorAll<HTMLElement>(".docx-wrapper > section.docx > article p"));
   const used = new Set<HTMLElement>();
   let unmatched = 0;
   let animatedWordIndex = 0;
   for (const item of diffItems) {
+    if (rejected.has(item.diff_id)) continue;
     const matches = paragraphs.filter((element) => !used.has(element) && element.textContent === item.corrected);
     if (matches.length !== 1) { unmatched += 1; continue; }
     const paragraph = matches[0];
@@ -259,7 +265,7 @@ function markPreviewChanges(container: HTMLElement, diffItems: DiffItem[]): numb
       return delayMs;
     });
     for (let index = ranges.length - 1; index >= 0; index -= 1) {
-      markRange(paragraph, ranges[index].start, ranges[index].end, delays[index]);
+      markRange(paragraph, ranges[index].start, ranges[index].end, delays[index], item.diff_id);
     }
   }
   return unmatched;
@@ -287,9 +293,31 @@ function observeVisibleMarks(viewport: HTMLElement, container: HTMLElement): () 
   return () => observer.disconnect();
 }
 
-export function DocxPreviewPane({ blob, loading, diffItems = noDiffItems, markChanges = false }: DocxPreviewPaneProps) {
+function applyFocusedMark(container: HTMLElement, focusedDiffId: string | null): void {
+  const marks = Array.from(container.querySelectorAll<HTMLElement>("mark.docx-change-mark"));
+  let firstFocused: HTMLElement | null = null;
+  for (const mark of marks) {
+    const matched = Boolean(focusedDiffId) && mark.dataset.diffId === focusedDiffId;
+    mark.dataset.focused = matched ? "true" : "false";
+    if (matched && !firstFocused) firstFocused = mark;
+  }
+  if (firstFocused && typeof firstFocused.scrollIntoView === "function") {
+    firstFocused.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+  }
+}
+
+export function DocxPreviewPane({
+  blob,
+  loading,
+  diffItems = noDiffItems,
+  rejectedDiffIds = noRejectedIds,
+  focusedDiffId = null,
+  markChanges = false,
+}: DocxPreviewPaneProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const focusedDiffIdRef = useRef<string | null>(focusedDiffId);
+  focusedDiffIdRef.current = focusedDiffId;
   const [zoom, setZoom] = useState<Zoom | "fit">("fit");
   const [fitZoom, setFitZoom] = useState(0.75);
   const [contentSize, setContentSize] = useState({ width: 1, height: 1 });
@@ -313,10 +341,11 @@ export function DocxPreviewPane({ blob, loading, diffItems = noDiffItems, markCh
       await renderAsync(blob, containerRef.current, undefined, { inWrapper: true, ignoreWidth: false });
       if (typeof document.fonts?.ready?.then === "function") await document.fonts.ready;
       if (!active || !containerRef.current) return;
-      setUnmatchedChanges(markPreviewChanges(containerRef.current, diffItems));
+      setUnmatchedChanges(markPreviewChanges(containerRef.current, diffItems, rejectedDiffIds));
       paginatePreview(containerRef.current);
       if (!active || !viewportRef.current || !containerRef.current) return;
       disconnectObserver = observeVisibleMarks(viewportRef.current, containerRef.current);
+      applyFocusedMark(containerRef.current, focusedDiffIdRef.current);
       const { width: renderedWidth, height: renderedHeight } = measurePreview(containerRef.current);
       const availableWidth = Math.max(1, viewportRef.current.clientWidth - 32);
       setContentSize({ width: renderedWidth, height: renderedHeight });
@@ -330,11 +359,15 @@ export function DocxPreviewPane({ blob, loading, diffItems = noDiffItems, markCh
       disconnectObserver?.();
       container.replaceChildren();
     };
-  }, [blob, diffItems]);
+  }, [blob, diffItems, rejectedDiffIds]);
 
   useEffect(() => {
     if (containerRef.current) containerRef.current.dataset.markChanges = String(markChanges);
   }, [markChanges]);
+
+  useEffect(() => {
+    if (containerRef.current) applyFocusedMark(containerRef.current, focusedDiffId);
+  }, [focusedDiffId, markChanges]);
 
   useEffect(() => {
     const updateFitZoom = () => {

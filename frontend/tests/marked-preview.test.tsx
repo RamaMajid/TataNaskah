@@ -130,5 +130,24 @@ describe("marked DOCX preview", () => {
     await waitFor(() => expect(getByRole("status")).toHaveTextContent(/2 perubahan.*audit/i));
     expect(document.querySelectorAll("mark.docx-change-mark")).toHaveLength(0);
   });
+
+  it("scrolls to and highlights focused diff mark while skipping rejected diffs", async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const item = diff("focus-1", "Penulis mengunakan data tetap.", "Penulis menggunakan data tetap.");
+    const blob = new Blob(["docx"]);
+    const view = render(
+      <DocxPreviewPane blob={blob} loading={false} diffItems={[item]} focusedDiffId="focus-1" markChanges />,
+    );
+
+    await waitFor(() => expect(document.querySelectorAll('mark.docx-change-mark[data-diff-id="focus-1"]')).toHaveLength(3));
+    await waitFor(() => expect(document.querySelector('mark.docx-change-mark[data-focused="true"]')).toBeTruthy());
+    expect(scrollIntoView).toHaveBeenCalled();
+
+    view.rerender(
+      <DocxPreviewPane blob={blob} loading={false} diffItems={[item]} rejectedDiffIds={["focus-1"]} markChanges />,
+    );
+    await waitFor(() => expect(document.querySelectorAll("mark.docx-change-mark")).toHaveLength(0));
+  });
 });
 

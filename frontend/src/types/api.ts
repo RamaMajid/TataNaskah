@@ -14,6 +14,7 @@ export type Language = "auto" | "id" | "en" | "mixed";
 export type DocumentType = "skripsi" | "jurnal" | "umum";
 export type DiffLanguage = "id" | "en" | "mixed" | "unknown";
 export type TypoCheckStatus = "completed" | "not_requested" | "incomplete";
+export type JobDecisionAction = "accepted" | "rejected";
 export const TEMPLATE_FONT_FAMILIES = ["Times New Roman", "Arial", "Calibri", "Aptos", "Garamond", "Georgia", "Cambria"] as const;
 export type TemplateFontFamily = (typeof TEMPLATE_FONT_FAMILIES)[number];
 
@@ -97,6 +98,9 @@ export interface JobStatusResponse {
   typo_check?: TypoCheckStatus | null;
   formatting_summary: string[];
   diff_items: DiffItem[];
+  rejected_diff_ids?: string[];
+  output_filename?: string | null;
+  export_text?: string | null;
   download_ready: boolean;
   error_code: string | null;
   notes: string[];
