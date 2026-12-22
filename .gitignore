@@ -29,6 +29,12 @@ npm-debug.log*
 *.docx
 *.pdf
 
+# Local agent guides and internal notes
+.claude/
+anti-slop/
+docs/
+AGENTS.md
+
 # OS/editor files
 .DS_Store
 Thumbs.db

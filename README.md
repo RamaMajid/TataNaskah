@@ -1,21 +1,72 @@
 # TataNaskah
 
-TataNaskah membantu penulis merapikan format skripsi, artikel jurnal, dan laporan serta memeriksa salah ketik dalam bahasa Indonesia dan Inggris. Jika isi skripsi sudah disetujui dan yang perlu disesuaikan hanya margin, jenis huruf, atau spasi, Anda bisa menerapkan format kampus tanpa mengubah kata-kata dalam naskah.
+TataNaskah adalah aplikasi web untuk merapikan format naskah akademik dan tulisan umum (skripsi, artikel jurnal, laporan) sekaligus memeriksa salah ketik dalam bahasa Indonesia dan Inggris tanpa mengubah gaya bahasa asli penulis.
 
-[Buka TataNaskah](https://tatanaskah-frontend.rifkirama34.workers.dev/)
+[Buka Aplikasi TataNaskah](https://tatanaskah-frontend.rifkirama34.workers.dev/)
 
-## Pilih apa yang perlu diperbaiki
+## Fitur Utama
 
-| Mode | Kapan digunakan |
-| --- | --- |
-| Format Template Saja | Isi naskah sudah final, tetapi tata letak belum seragam. TataNaskah menata format dan mempertahankan teks asli. |
-| Perbaiki Typo Saja | Tata letak DOCX sudah sesuai. TataNaskah mempertahankan formatnya dan memeriksa salah ketik, ejaan, serta tanda baca. |
-| Format + Typo | Naskah perlu ditata sekaligus diperiksa ejaannya. Anda dapat melihat ringkasan format dan membandingkan teks sebelum dan sesudah koreksi. |
+- **Tiga sumber masukan draf:** unggah berkas `.docx`, unggah `.pdf` berbasis teks (bukan hasil pindai gambar), atau tempel teks langsung.
+- **Tiga mode pemrosesan:**
+  | Mode | Kegunaan |
+  | --- | --- |
+  | **Format + Typo** | Menata format naskah sekaligus memeriksa ejaan, kapitalisasi, dan tanda baca secara transparan. |
+  | **Format Template Saja** | Menyeragamkan tata letak berdasarkan template atau aturan gaya tanpa mengubah satu kata pun dari teks asli. |
+  | **Perbaiki Typo Saja** | Mempertahankan tata letak `.docx` yang sudah ada dan hanya memeriksa salah ketik serta tanda baca. |
+- **Acuan format fleksibel:** unggah template `.docx` sendiri (gaya dibaca otomatis), pilih preset bawaan (*Skripsi Standar Indonesia* atau *Jurnal Umum*), atau biarkan sistem menyesuaikan gaya dominan dari draf, lengkap dengan pengaturan font, ukuran huruf, spasi baris, dan margin.
+- **Pratinjau dan audit transparan:** pratinjau halaman `.docx` langsung di browser, mode penandaan perubahan, serta panel audit yang menampilkan teks sebelum, sesudah, dan alasan koreksi.
+- **Ekspor multi-format:** unduh hasil utama sebagai `.docx`, serta ekspor teks sebagai `.md`, `.txt`, dan `.html`.
+- **Penyimpanan sementara:** berkas hanya diproses di direktori sementara selama maksimal 15 menit dan langsung dihapus saat diunduh atau ketika pengguna menekan **Hapus Sesi Sekarang**.
 
-## Cara menggunakan TataNaskah
+## Struktur Repositori
 
-1. **Masukkan draf.** Unggah berkas DOCX atau PDF, atau tempel teks langsung. Untuk PDF, gunakan berkas yang teksnya bisa dipilih dan disalin, bukan hasil pindai berupa gambar.
-2. **Pilih mode.** Jika ingin menata format, unggah template DOCX sendiri, pilih format bawaan, atau biarkan TataNaskah menyesuaikan format berdasarkan draf. Anda juga bisa mengatur jenis dan ukuran huruf, spasi baris, serta margin.
-3. **Periksa dan unduh hasil.** Lihat susunan halaman dalam pratinjau. Jika memilih pemeriksaan typo, buka tab **Audit perubahan** untuk membaca koreksi beserta alasannya. Unduh hasil sebagai DOCX dan periksa tata letak akhir di Word sebelum mencetak.
+```text
+TataNaskah/
+├── frontend/   # Aplikasi web Next.js (App Router, TypeScript, Tailwind CSS)
+└── backend/    # REST API FastAPI (ekstraksi dokumen, inspeksi template, koreksi Gemini, builder DOCX)
+```
 
-Berkas hanya tersimpan sementara. Unduh hasil sebelum sesi berakhir, atau pilih **Hapus Sesi Sekarang** setelah selesai.
+Panduan teknis masing-masing layanan tersedia di:
+- [frontend/README.md](./frontend/README.md)
+- [backend/README.md](./backend/README.md)
+
+## Menjalankan Secara Lokal
+
+### Prasyarat
+
+- **Python 3.12+** (untuk backend)
+- **Node.js 20+** dan **npm** (untuk frontend)
+- **Gemini API Key** (opsional: tanpa API key, mode *Format Template Saja* dan pemetaan struktur rule-based tetap berjalan normal)
+
+### 1. Jalankan Backend
+
+```bash
+cd backend
+python -m venv .venv
+# Windows (PowerShell): .venv\Scripts\Activate.ps1
+# macOS / Linux:       source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+uvicorn app.main:app --reload --port 8000
+```
+
+Server API akan aktif di `http://localhost:8000` dengan pemeriksaan status di `http://localhost:8000/api/health`.
+
+### 2. Jalankan Frontend
+
+Buka terminal baru:
+
+```bash
+cd frontend
+cp .env.example .env.local
+npm install
+npm run dev
+```
+
+Aplikasi dapat diakses melalui `http://localhost:3000`. Pastikan `NEXT_PUBLIC_API_BASE_URL` di `frontend/.env.local` mengarah ke `http://localhost:8000/api`.
+
+## Batasan Masukan
+
+- Berkas draf (`.docx` atau `.pdf`): maksimal **15 MB** (PDF maksimal **200 halaman** berbasis teks).
+- Berkas template kustom (`.docx`): maksimal **10 MB**.
+- Teks tempel langsung: maksimal **150.000 karakter**.
