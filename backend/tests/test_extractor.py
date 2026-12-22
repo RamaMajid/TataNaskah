@@ -52,3 +52,22 @@ def test_extracts_text_pdf_fixture():
 def test_rejects_empty_pdf():
     with pytest.raises(ExtractionError, match="INVALID_FILE_TYPE"):
         DocumentExtractor().from_pdf(b"not a pdf")
+
+
+def test_preserves_interleaved_table_order_and_detects_academic_roles():
+    document = Document()
+    document.add_paragraph("CHAPTER 1 INTRODUCTION")
+    document.add_paragraph("Tabel 1 Ringkasan Data")
+    table = document.add_table(rows=1, cols=2)
+    table.cell(0, 0).text = "Kolom"
+    table.cell(0, 1).text = "Nilai"
+    document.add_paragraph("Paragraf penutup setelah tabel.")
+    output = io.BytesIO()
+    document.save(output)
+
+    ir = DocumentExtractor().from_docx(output.getvalue())
+    assert [block.block_type for block in ir.blocks] == ["paragraph", "paragraph", "table", "paragraph"]
+    assert ir.blocks[0].semantic_role == "chapter_heading"
+    assert ir.blocks[1].semantic_role == "table_caption"
+    assert ir.blocks[2].rows == [["Kolom", "Nilai"]]
+    assert ir.blocks[3].text == "Paragraf penutup setelah tabel."

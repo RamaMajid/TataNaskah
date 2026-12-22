@@ -48,6 +48,9 @@ Salin `.env.example` menjadi `.env` lalu sesuaikan sesuai kebutuhan:
 | `WORKSPACE_ROOT` | `<tempdir>/tatanaskah` | Direktori sementara untuk pemrosesan berkas job. |
 | `WORKSPACE_TTL_MINUTES` | `15` | Masa simpan maksimal berkas sementara (dalam menit). |
 | `CLEANUP_INTERVAL_SECONDS` | `60` | Interval pembersihan berkas kedaluwarsa (dalam detik). |
+| `RATE_LIMIT_ENABLED` | `true` | Mengaktifkan batas permintaan per IP untuk endpoint upload/job. |
+| `RATE_LIMIT_JOBS_PER_MINUTE` | `20` | Maksimum permintaan `POST /api/jobs` per IP per menit. |
+| `RATE_LIMIT_INSPECT_PER_MINUTE` | `30` | Maksimum permintaan `POST /api/templates/inspect` per IP per menit. |
 
 ## Menjalankan dengan Docker
 
@@ -68,8 +71,9 @@ Semua endpoint berada di bawah prefix `/api`:
 | `GET` | `/api/templates/presets` | Daftar preset format bawaan beserta ringkasan gayanya. |
 | `POST` | `/api/templates/inspect` | Membaca spesifikasi gaya dari berkas `template_file` (`.docx`). |
 | `POST` | `/api/jobs` | Membuat job baru (multipart form: `draft_file` atau `raw_text`, `mode`, `template_source`, `language`, `document_type`, serta override gaya opsional). |
-| `GET` | `/api/jobs/{job_id}` | Memeriksa progres, ringkasan format, status pemeriksaan typo, dan daftar `diff_items`. |
-| `GET` | `/api/jobs/{job_id}/download` | Mengunduh berkas `.docx` hasil lalu membersihkan sesi job. |
+| `GET` | `/api/jobs/{job_id}` | Memeriksa progres, ringkasan format, status pemeriksaan typo, teks ekspor bersih, dan daftar `diff_items`. |
+| `POST` | `/api/jobs/{job_id}/decisions` | Menerapkan keputusan `accepted`/`rejected` per `diff_id` dan menyusun ulang berkas `.docx` secara instan. |
+| `GET` | `/api/jobs/{job_id}/download` | Mengunduh berkas `.docx` hasil (gunakan `?consume=false` untuk pratinjau agar sesi tetap aktif selama TTL). |
 | `DELETE` | `/api/jobs/{job_id}` | Menghapus job dan berkas sementara segera. |
 
 ### Batas Validasi Default

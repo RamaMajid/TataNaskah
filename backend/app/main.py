@@ -54,9 +54,20 @@ async def request_id_middleware(request: Request, call_next):
     return response
 
 
-def _error_payload(request: Request, code: str, message: str, fields: dict[str, str] | None = None, status_code: int = 400) -> JSONResponse:
+def _error_payload(
+    request: Request,
+    code: str,
+    message: str,
+    fields: dict[str, str] | None = None,
+    status_code: int = 400,
+    headers: dict[str, str] | None = None,
+) -> JSONResponse:
     request_id = getattr(request.state, "request_id", f"req_{uuid.uuid4().hex}")
-    return JSONResponse(status_code=status_code, content={"error": {"code": code, "message": message, "fields": fields or {}, "request_id": request_id}})
+    return JSONResponse(
+        status_code=status_code,
+        content={"error": {"code": code, "message": message, "fields": fields or {}, "request_id": request_id}},
+        headers=headers,
+    )
 
 
 @app.exception_handler(RequestValidationError)
@@ -68,7 +79,14 @@ async def request_validation_handler(request: Request, exc: RequestValidationErr
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):
     detail = exc.detail if isinstance(exc.detail, dict) else {"code": str(exc.detail), "fields": {}}
-    return _error_payload(request, detail.get("code", "HTTP_ERROR"), "Request tidak dapat diproses.", detail.get("fields", {}), exc.status_code)
+    return _error_payload(
+        request,
+        detail.get("code", "HTTP_ERROR"),
+        detail.get("message", "Request tidak dapat diproses."),
+        detail.get("fields", {}),
+        exc.status_code,
+        headers=dict(exc.headers) if exc.headers else None,
+    )
 
 
 @app.exception_handler(ValueError)

@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     max_docx_entries: int = 2_000
     max_docx_uncompressed_bytes: int = 100 * 1024 * 1024
     max_pdf_pages: int = 200
+    rate_limit_enabled: bool = True
+    rate_limit_jobs_per_minute: int = 20
+    rate_limit_inspect_per_minute: int = 30
 
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parents[1] / ".env",

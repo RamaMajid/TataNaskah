@@ -106,3 +106,73 @@ def test_typo_only_preserves_inline_emphasis(tmp_path: Path):
     loaded = Document(output)
     assert loaded.paragraphs[0].text == "Fixed text"
     assert loaded.paragraphs[0].runs[0].bold is True
+    assert loaded.paragraphs[0].runs[-1].bold is not True
+
+
+def test_corrected_paragraph_keeps_isolated_italic_from_bleeding(tmp_path: Path):
+    document = DocumentIR(source_type="docx", blocks=[
+        Block(
+            block_id="b-1",
+            text="Metode machine learning mengunakan data primer.",
+            semantic_role="body_paragraph",
+            runs=[
+                InlineRun(text="Metode "),
+                InlineRun(text="machine learning", italic=True),
+                InlineRun(text=" mengunakan data primer."),
+            ],
+        ),
+    ])
+    output = tmp_path / "isolated.docx"
+    DocxBuilder().build(
+        document,
+        StyleSpec(source="auto_infer"),
+        [BlockDecision(block_id="b-1", semantic_role="body_paragraph", corrected_text="Metode machine learning menggunakan data primer.", has_typo=True)],
+        "format_and_typo",
+        output,
+    )
+    loaded = Document(output)
+    paragraph = loaded.paragraphs[0]
+    assert paragraph.text == "Metode machine learning menggunakan data primer."
+    italic_runs = [run.text for run in paragraph.runs if run.italic]
+    plain_runs = [run.text for run in paragraph.runs if not run.italic]
+    assert "".join(italic_runs) == "machine learning"
+    assert "menggunakan" in "".join(plain_runs)
+
+
+def test_typo_only_in_place_preserves_per_run_italic(tmp_path: Path):
+    source = Document()
+    p = source.add_paragraph()
+    p.add_run("Metode ")
+    p.add_run("machine learning").italic = True
+    p.add_run(" mengunakan data.")
+    buf = io.BytesIO()
+    source.save(buf)
+
+    document = DocumentIR(source_type="docx", blocks=[
+        Block(
+            block_id="b-1",
+            text="Metode machine learning mengunakan data.",
+            runs=[
+                InlineRun(text="Metode "),
+                InlineRun(text="machine learning", italic=True),
+                InlineRun(text=" mengunakan data."),
+            ],
+        )
+    ])
+    output = tmp_path / "inplace.docx"
+    DocxBuilder().build(
+        document,
+        StyleSpec(source="auto_infer"),
+        [BlockDecision(block_id="b-1", semantic_role="body_paragraph", corrected_text="Metode machine learning menggunakan data.", has_typo=True)],
+        "typo_only",
+        output,
+        template_bytes=buf.getvalue(),
+    )
+    loaded = Document(output)
+    paragraph = loaded.paragraphs[0]
+    assert paragraph.text == "Metode machine learning menggunakan data."
+    assert paragraph.runs[0].italic is not True
+    assert paragraph.runs[1].italic is True
+    assert paragraph.runs[1].text == "machine learning"
+    assert paragraph.runs[2].italic is not True
+    assert "menggunakan" in paragraph.runs[2].text

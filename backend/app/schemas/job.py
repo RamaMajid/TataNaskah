@@ -10,6 +10,11 @@ TemplateSource = Literal["custom_upload", "preset", "auto_infer"]
 Language = Literal["auto", "id", "en", "mixed"]
 DocumentType = Literal["skripsi", "jurnal", "umum"]
 TypoCheckStatus = Literal["completed", "not_requested", "incomplete"]
+JobDecisionAction = Literal["accepted", "rejected"]
+
+
+class JobDecisionsRequest(BaseModel):
+    decisions: dict[str, JobDecisionAction] = Field(default_factory=dict)
 
 
 class JobCreateResponse(BaseModel):
@@ -30,6 +35,9 @@ class JobStatusResponse(BaseModel):
     typo_check: TypoCheckStatus | None = None
     formatting_summary: list[str] = Field(default_factory=list)
     diff_items: list[dict[str, object]] = Field(default_factory=list)
+    rejected_diff_ids: list[str] = Field(default_factory=list)
+    output_filename: str | None = None
+    export_text: str | None = None
     download_ready: bool = False
     error_code: str | None = None
     notes: list[str] = Field(default_factory=list)
