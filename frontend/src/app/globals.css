@@ -255,7 +255,40 @@ p, li { text-wrap: pretty; }
 }
 
 .docx-change-mark { background: transparent; color: inherit; font: inherit; text-decoration: none; }
-[data-mark-changes="true"] .docx-change-mark { background: var(--color-soft-rose); text-decoration: underline; text-decoration-color: var(--color-secondary); text-decoration-thickness: 0.12em; text-underline-offset: 0.16em; }
+[data-mark-changes="true"] .docx-change-mark {
+  background: var(--color-soft-rose);
+  border-radius: 2px;
+  text-decoration: underline;
+  text-decoration-color: var(--color-secondary);
+  text-decoration-thickness: 0.12em;
+  text-underline-offset: 0.16em;
+}
+[data-mark-changes="true"] .docx-change-mark:not([data-gravity-multiword="true"]) {
+  display: inline-block;
+  transform-origin: center bottom;
+}
+
+@keyframes mark-gravity-loop {
+  0%, 54%, 100% { transform: translate3d(0, 0, 0) scaleY(1); }
+  65% { transform: translate3d(0, -3.5px, 0) scaleY(1.02); }
+  77% { transform: translate3d(0, 0.75px, 0) scaleY(0.96); }
+  85% { transform: translate3d(0, -1.4px, 0) scaleY(1.01); }
+  92% { transform: translate3d(0, 0.25px, 0) scaleY(0.99); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-mark-changes="true"] .docx-change-mark:not([data-gravity-multiword="true"]) {
+    animation-name: mark-gravity-loop;
+    animation-duration: 2.8s;
+    animation-delay: var(--mark-gravity-delay, 0ms);
+    animation-iteration-count: infinite;
+    animation-timing-function: cubic-bezier(0.22, 0.82, 0.36, 1);
+    animation-play-state: paused;
+  }
+  [data-mark-changes="true"] .docx-change-mark[data-gravity-visible="true"]:not([data-gravity-multiword="true"]) {
+    animation-play-state: running;
+  }
+}
 
 .progress-status { min-width: 0; }
 .time-estimate { margin: 0.45rem 0 0; color: var(--color-primary); font-size: 0.78rem; }

@@ -70,6 +70,46 @@ describe("marked DOCX preview", () => {
 
     await waitFor(() => expect(preview).toHaveAttribute("data-mark-changes", "true"));
     expect(renderDocx).toHaveBeenCalledTimes(1);
+
+    const marks = Array.from(document.querySelectorAll<HTMLElement>("mark.docx-change-mark"));
+    expect(marks.every((mark) => mark.style.getPropertyValue("--mark-gravity-delay") === "0ms")).toBe(true);
+    expect(marks.every((mark) => mark.dataset.gravityVisible === "true")).toBe(true);
+  });
+
+  it("pauses off-screen marked words via IntersectionObserver and runs only visible ones", async () => {
+    const observed: Element[] = [];
+    const callbacks: IntersectionObserverCallback[] = [];
+    const disconnect = vi.fn();
+    class FakeObserver {
+      constructor(cb: IntersectionObserverCallback) { callbacks.push(cb); }
+      observe(element: Element) { observed.push(element); }
+      unobserve() {}
+      disconnect() { disconnect(); }
+    }
+    vi.stubGlobal("IntersectionObserver", FakeObserver);
+
+    try {
+      const item = diff("2", "Penulis mengunakan data tetap.", "Penulis menggunakan data tetap.");
+      const { unmount } = render(<DocxPreviewPane blob={new Blob(["docx"])} loading={false} diffItems={[item]} markChanges />);
+
+      await waitFor(() => expect(observed).toHaveLength(3));
+      const marks = observed as HTMLElement[];
+      expect(marks.every((mark) => mark.dataset.gravityVisible === "false")).toBe(true);
+
+      const notify = callbacks[0];
+      expect(notify).toBeTypeOf("function");
+      notify(
+        [{ target: marks[0], isIntersecting: true } as unknown as IntersectionObserverEntry],
+        {} as IntersectionObserver,
+      );
+      expect(marks[0].dataset.gravityVisible).toBe("true");
+      expect(marks[1].dataset.gravityVisible).toBe("false");
+
+      unmount();
+      expect(disconnect).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("keeps ambiguous and deletion-only diffs in audit and reports their count", async () => {

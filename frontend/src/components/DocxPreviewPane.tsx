@@ -217,7 +217,7 @@ function changedTokenRanges(original: string, corrected: string): Array<{ start:
   return ranges;
 }
 
-function markRange(root: HTMLElement, start: number, end: number): void {
+function markRange(root: HTMLElement, start: number, end: number, delayMs: number): void {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const parts: Array<{ node: Text; start: number; end: number }> = [];
   let position = 0;
@@ -235,7 +235,9 @@ function markRange(root: HTMLElement, start: number, end: number): void {
     range.setEnd(part.node, part.end);
     const mark = document.createElement("mark");
     mark.className = "docx-change-mark";
+    mark.style.setProperty("--mark-gravity-delay", `${delayMs}ms`);
     range.surroundContents(mark);
+    if (/\s/u.test(mark.textContent ?? "")) mark.dataset.gravityMultiword = "true";
   }
 }
 
@@ -243,6 +245,7 @@ function markPreviewChanges(container: HTMLElement, diffItems: DiffItem[]): numb
   const paragraphs = Array.from(container.querySelectorAll<HTMLElement>(".docx-wrapper > section.docx > article p"));
   const used = new Set<HTMLElement>();
   let unmatched = 0;
+  let animatedWordIndex = 0;
   for (const item of diffItems) {
     const matches = paragraphs.filter((element) => !used.has(element) && element.textContent === item.corrected);
     if (matches.length !== 1) { unmatched += 1; continue; }
@@ -250,9 +253,38 @@ function markPreviewChanges(container: HTMLElement, diffItems: DiffItem[]): numb
     used.add(paragraph);
     const ranges = changedTokenRanges(item.original, item.corrected);
     if (ranges.length === 0) { unmatched += 1; continue; }
-    for (const range of ranges.reverse()) markRange(paragraph, range.start, range.end);
+    const delays = ranges.map(() => {
+      const delayMs = (animatedWordIndex % 8) * 180;
+      animatedWordIndex += 1;
+      return delayMs;
+    });
+    for (let index = ranges.length - 1; index >= 0; index -= 1) {
+      markRange(paragraph, ranges[index].start, ranges[index].end, delays[index]);
+    }
   }
   return unmatched;
+}
+
+function observeVisibleMarks(viewport: HTMLElement, container: HTMLElement): () => void {
+  const marks = Array.from(container.querySelectorAll<HTMLElement>("mark.docx-change-mark"));
+  if (marks.length === 0) return () => {};
+  if (typeof IntersectionObserver === "undefined") {
+    for (const mark of marks) mark.dataset.gravityVisible = "true";
+    return () => {};
+  }
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        (entry.target as HTMLElement).dataset.gravityVisible = entry.isIntersecting ? "true" : "false";
+      }
+    },
+    { root: viewport, rootMargin: "48px 0px" },
+  );
+  for (const mark of marks) {
+    mark.dataset.gravityVisible = "false";
+    observer.observe(mark);
+  }
+  return () => observer.disconnect();
 }
 
 export function DocxPreviewPane({ blob, loading, diffItems = noDiffItems, markChanges = false }: DocxPreviewPaneProps) {
@@ -266,6 +298,7 @@ export function DocxPreviewPane({ blob, loading, diffItems = noDiffItems, markCh
 
   useEffect(() => {
     let active = true;
+    let disconnectObserver: (() => void) | null = null;
     const container = containerRef.current;
     if (!container) return;
     container.replaceChildren();
@@ -283,6 +316,7 @@ export function DocxPreviewPane({ blob, loading, diffItems = noDiffItems, markCh
       setUnmatchedChanges(markPreviewChanges(containerRef.current, diffItems));
       paginatePreview(containerRef.current);
       if (!active || !viewportRef.current || !containerRef.current) return;
+      disconnectObserver = observeVisibleMarks(viewportRef.current, containerRef.current);
       const { width: renderedWidth, height: renderedHeight } = measurePreview(containerRef.current);
       const availableWidth = Math.max(1, viewportRef.current.clientWidth - 32);
       setContentSize({ width: renderedWidth, height: renderedHeight });
@@ -293,6 +327,7 @@ export function DocxPreviewPane({ blob, loading, diffItems = noDiffItems, markCh
 
     return () => {
       active = false;
+      disconnectObserver?.();
       container.replaceChildren();
     };
   }, [blob, diffItems]);
